@@ -116,7 +116,8 @@
     "name": "C++",
     "keys": [
       "cpp",
-      "c++"
+      "c++",
+      "cuda"
     ],
     "maturity": "alpha",
     "exts": [
@@ -132,7 +133,10 @@
       ".hpp",
       ".hxx",
       ".inl",
-      ".ipp"
+      ".ipp",
+      ".cu",
+      ".cuh",
+      ".scpp"
     ],
     "example_ext": ".cpp",
     "excluded_exts": [],

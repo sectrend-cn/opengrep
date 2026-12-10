@@ -254,11 +254,11 @@ LANGUAGES : List[Language] = [
         comment="",
         id_="cpp",
         name="C++",
-        keys=["cpp", "c++"],
+        keys=["cpp", "c++", "cuda"],
         # Extensions are taken directly from tokei's language JSON file:
         #   https://github.com/XAMPPRocky/tokei/blob/master/languages.json
         # The .C was added for LSEG
-        exts=[".cc", ".cpp", ".cxx", ".c++", ".pcc", ".tpp", ".C", ".h", ".hh", ".hpp", ".hxx", ".inl", ".ipp"],
+        exts=[".cc", ".cpp", ".cxx", ".c++", ".pcc", ".tpp", ".C", ".h", ".hh", ".hpp", ".hxx", ".inl", ".ipp", ".cu", ".cuh", ".scpp"],
         example_ext=".cpp",
         maturity=Maturity.ALPHA,
         shebangs=[]

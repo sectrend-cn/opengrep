@@ -1,0 +1,16 @@
+rules:
+  - id: cuda-launch-config
+    languages: [cuda]
+    mode: taint
+    pattern-sources:
+      - pattern: source()
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: kernel <<<$CONFIG, 32>>>(...)
+              - pattern: kernel <<<1, $CONFIG>>>(...)
+              - pattern: kernel <<<1, 32, $CONFIG>>>(...)
+              - pattern: kernel <<<1, 32, 0, $CONFIG>>>(...)
+          - focus-metavariable: $CONFIG
+    message: Tainted CUDA launch configuration
+    severity: WARNING

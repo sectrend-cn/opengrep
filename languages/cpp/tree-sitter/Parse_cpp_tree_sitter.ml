@@ -766,8 +766,8 @@ let map_gnu_asm_goto_list (env : env) ((v1, v2) : CST.gnu_asm_goto_list) =
   in
   v2
 
-let map_anon_choice_name_id_d3c4b5f (env : env)
-    (x : CST.anon_choice_name_id_d3c4b5f) =
+let map_anon_choice_type_id_d3c4b5f (env : env)
+    (x : CST.anon_choice_type_id_d3c4b5f) =
   match x with
   | `Id tok -> str env tok (* pattern [a-zA-Z_]\w* *)
   (* TODO: should return an either? *)
@@ -1071,8 +1071,8 @@ let preproc_ifdef_poly (type item) ~(map_item : env -> item -> 'out list)
   let dir2 = IfdefEndif v5 in
   (CppIfdef dir1 :: v3) @ v4 @ [ CppIfdef dir2 ]
 
-let map_anon_choice_name_id_dd8d494 (env : env)
-    (x : CST.anon_choice_name_id_dd8d494) =
+let map_anon_choice_type_id_dd8d494 (env : env)
+    (x : CST.anon_choice_type_id_dd8d494) =
   match x with
   | `Id tok -> StrIdent (str env tok)
   | `Str_lit x -> StrLit (map_string_literal env x)
@@ -1094,12 +1094,12 @@ let map_preproc_params (env : env) ((v1, v2, v3) : CST.preproc_params) =
   let v2 =
     match v2 with
     | Some (v1, v2) ->
-        let v1 = map_anon_choice_name_id_d3c4b5f env v1 in
+        let v1 = map_anon_choice_type_id_d3c4b5f env v1 in
         let v2 =
           List_.map
             (fun (v1, v2) ->
               let _v1 = token env v1 (* "," *) in
-              let v2 = map_anon_choice_name_id_d3c4b5f env v2 in
+              let v2 = map_anon_choice_type_id_d3c4b5f env v2 in
               v2)
             v2
         in
@@ -1303,14 +1303,14 @@ let map_operator_name (env : env) ((v1, v2) : CST.operator_name) =
 
 and map_concatenated_string (env : env) ((v1, v2, v3) : CST.concatenated_string)
     =
-  let v1 = map_anon_choice_name_id_dd8d494 env v1 in
+  let v1 = map_anon_choice_type_id_dd8d494 env v1 in
   let v2 =
     StrLit
       (match v2 with
       | `Str_lit x -> map_string_literal env x
       | `Raw_str_lit x -> map_raw_string_literal env x)
   in
-  let v3 = List_.map (map_anon_choice_name_id_dd8d494 env) v3 in
+  let v3 = List_.map (map_anon_choice_type_id_dd8d494 env) v3 in
   MultiString (v1 :: v2 :: v3)
 
 let map_gnu_asm_output_operand (env : env)
@@ -1393,8 +1393,8 @@ let map_preproc_include (env : env) ((v1, v2, v3) : CST.preproc_include) =
   let _v3 = token env v3 (* "\n" *) in
   Include (v1, v2)
 
-let map_anon_choice_name_id_7bae85c (env : env)
-    (x : CST.anon_choice_name_id_7bae85c) =
+let map_anon_choice_type_id_7bae85c (env : env)
+    (x : CST.anon_choice_type_id_7bae85c) =
   match x with
   | `Id tok ->
       (* pattern \$?(\p{XID_Start}|_|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})(\p{XID_Continue}|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})* *)
@@ -1425,7 +1425,7 @@ let map_namespace_alias_definition (env : env)
     str env v2
   in
   let v3 = (* "=" *) token env v3 in
-  let v4 = map_anon_choice_name_id_7bae85c env v4 in
+  let v4 = map_anon_choice_type_id_7bae85c env v4 in
   let v5 = (* ";" *) token env v5 in
   [ X (D (NamespaceAlias (v1, v2, v3, v4, v5))) ]
 
@@ -2253,15 +2253,45 @@ and map_block_item (env : env) (x : CST.block_item) =
 
 and map_call_expression (env : env) (x : CST.call_expression) : expr =
   match x with
-  | `Exp_arg_list (v1, v2) ->
+  | `Choice_exp_arg_list x -> (
+      match x with
+      | `Exp_arg_list (v1, v2) ->
+          let v1 = map_expression env v1 in
+          let v2 = map_argument_list env v2 in
+          Call (v1, v2)
+      | `Prim_type_arg_list (v1, v2) ->
+          let v1 = str env v1 (* primitive_type *) in
+          let t = parse_primitive_type env v1 in
+          let v2 = map_argument_list env v2 in
+          ConstructedObject (t, Args v2))
+  | `Exp_cuda_launch_conf_arg_list (v1, v2, v3) ->
       let v1 = map_expression env v1 in
-      let v2 = map_argument_list env v2 in
-      Call (v1, v2)
-  | `Prim_type_arg_list (v1, v2) ->
-      let v1 = str env v1 (* primitive_type *) in
-      let t = parse_primitive_type env v1 in
-      let v2 = map_argument_list env v2 in
-      ConstructedObject (t, Args v2)
+      let v2 = map_cuda_launch_configuration env v2 in
+      let v3 = map_argument_list env v3 in
+      CudaLaunch (v1, v2, v3)
+
+and map_cuda_launch_configuration (env : env)
+    ((v1, v2, v3, v4, v5, v6) : CST.cuda_launch_configuration) :
+    cuda_launch_configuration =
+  let _comma = token env v3 in
+  let map_initializer = map_anon_choice_exp_3078596 env in
+  let shared_memory, stream =
+    match v5 with
+    | Some (_comma, shared_memory, stream) ->
+        ( Some (map_initializer shared_memory),
+          Option.map
+            (fun (_comma, stream) -> map_initializer stream)
+            stream )
+    | None -> (None, None)
+  in
+  {
+    cl_langle = token env v1;
+    cl_grid = map_initializer v2;
+    cl_block = map_initializer v4;
+    cl_shared_memory = shared_memory;
+    cl_stream = stream;
+    cl_rangle = token env v6;
+  }
 
 and map_case_statement (env : env) ((v1, v2, v3) : CST.case_statement) =
   let tcolon = (* ":" *) token env v2 in
@@ -2302,18 +2332,19 @@ and map_catch_clause (env : env) ((v1, v2, v3) : CST.catch_clause) : handler =
   (v1, (l, ExnDecl param, r), v3)
 
 and map_class_declaration (env : env) ((v1, v2, v3, v4) : CST.class_declaration)
-    cwrap =
+    (cwrap : class_key wrap) =
   (* We need to add specifiers in more locations. Currently it does not
      fit into ClasName or ClassDec, which is a more radical change than
      I would like to make right now.
   *)
-  let _specs_TODO =
+  let specs =
     let v1 =
       List_.map
         (fun x ->
           match x with
           | `Attr_spec x -> A (map_attribute_specifier env x)
-          | `Alignas_spec x -> M (map_alignas_specifier env x))
+          | `Alignas_spec x -> M (map_alignas_specifier env x)
+          | `Cuda_alig_spec x -> TQ (map_cuda_alignment_specifier env x))
         v1
     in
     let v2 =
@@ -2326,16 +2357,23 @@ and map_class_declaration (env : env) ((v1, v2, v3, v4) : CST.class_declaration)
     in
     v1 @ v2 @ v3
   in
-  let v4 = map_class_declaration_item env v4 cwrap in
-  (nQ, v4)
+  let tqs, _ =
+    Either_.partition
+      (function
+        | TQ x -> Left x
+        | (A _ | M _ | ST _ | CUDA _) as x -> Right x)
+      specs
+  in
+  map_class_declaration_item env v4 cwrap tqs
 
 and map_class_declaration_item (env : env)
-    ((v1, v2) : CST.class_declaration_item) cwrap =
+    ((v1, v2) : CST.class_declaration_item) (cwrap : class_key wrap)
+    (qualifiers : type_qualifiers) : type_ =
   let v1 =
     match v1 with
     | `Class_name x ->
         let x = map_class_name env x in
-        ClassName (cwrap, x)
+        (qualifiers, ClassName (cwrap, x))
     | `Opt_class_name_opt_virt_spec_opt_base_class_clause_field_decl_list
         (v1, v2, v3, v4) ->
         let v1 =
@@ -2358,12 +2396,13 @@ and map_class_declaration_item (env : env)
           ( v1,
             {
               c_kind = cwrap;
+              c_qualifiers = qualifiers;
               c_inherit =
                 v3 |> List_.map (fun clause -> { clause with i_virtual = v2 });
               c_members = v4;
             } )
         in
-        ClassDef cdef
+        (nQ, ClassDef cdef)
   in
   let _v2_TODO =
     match v2 with
@@ -2625,23 +2664,67 @@ and map_constructor_specifiers (env : env) (x : CST.constructor_specifiers) :
   | `Decl_modifs x -> map_declaration_modifiers env x
   | `Expl_func_spec x -> M (map_explicit_function_specifier env x)
 
+and map_cuda_execution_space (env : env) (space : CST.cuda_execution_space) :
+    specifier =
+  match space with
+  | `X___device__ tok -> CUDA (CudaDevice, token env tok)
+  | `X___host__ tok -> CUDA (CudaHost, token env tok)
+
+and map_cuda_specifier (env : env) (x : CST.cuda_specifier) : specifier =
+  match x with
+  | `X___global__ tok -> CUDA (CudaGlobal, token env tok)
+  | `Cuda_exec_sp x -> map_cuda_execution_space env x
+  | `X___shared__ tok -> CUDA (CudaShared, token env tok)
+  | `X___cst__ tok -> CUDA (CudaConstant, token env tok)
+  | `X___mana__ tok -> CUDA (CudaManaged, token env tok)
+  | `X___local__ tok -> CUDA (CudaLocal, token env tok)
+  | `X___grid_cst__ tok -> CUDA (CudaGridConstant, token env tok)
+  | `X___forc__ tok -> CUDA (CudaForceInline, token env tok)
+  | `X___noin__ tok -> CUDA (CudaNoInline, token env tok)
+
+and map_cuda_alignment_specifier (env : env)
+    ((v1, v2, v3, v4) : CST.cuda_alignment_specifier) : type_qualifier wrap =
+  let keyword = token env v1 in
+  let l = token env v2 in
+  let expr = Arg (map_expression env v3) in
+  let r = token env v4 in
+  (CudaAlign (l, [ expr ], r), keyword)
+
 and map_declaration_modifiers (env : env) (x : CST.declaration_modifiers) =
   match x with
-  | `Choice_stor_class_spec x -> (
+  | `Choice_choice_stor_class_spec x -> (
       match x with
-      | `Stor_class_spec x ->
-          let x = map_storage_class_specifier env x in
-          ST x
-      | `Type_qual x ->
-          let x = map_type_qualifier env x in
-          TQ x
-      | `Attr_spec x ->
-          let x = map_attribute_specifier env x in
-          A x
-      | `Attr_decl x -> A (map_attribute_declaration env x)
-      | `Ms_decl_modi x -> A (map_ms_declspec_modifier env x))
-  | `Virt x -> M (map_virtual_ env x)
-  | `Alignas_spec x -> M (map_alignas_specifier env x)
+      | `Choice_stor_class_spec x -> (
+          match x with
+          | `Stor_class_spec x ->
+              let x = map_storage_class_specifier env x in
+              ST x
+          | `Type_qual x ->
+              let x = map_type_qualifier env x in
+              TQ x
+          | `Attr_spec x ->
+              let x = map_attribute_specifier env x in
+              A x
+          | `Attr_decl x -> A (map_attribute_declaration env x)
+          | `Ms_decl_modi x -> A (map_ms_declspec_modifier env x))
+      | `Virt x -> M (map_virtual_ env x)
+      | `Alignas_spec x -> M (map_alignas_specifier env x))
+  | `Cuda_spec x -> map_cuda_specifier env x
+  | `Cuda_launch_bounds (v1, v2, v3, v4, v5) ->
+      let keyword = token env v1 in
+      let l = token env v2 in
+      let first = Arg (map_expression env v3) in
+      let rest =
+        match v4 with
+        | Some (_comma, second, third) ->
+            Arg (map_expression env second)
+            :: Option.to_list
+                 (Option.map (fun (_, expr) -> Arg (map_expression env expr)) third)
+        | None -> []
+      in
+      let r = token env v5 in
+      CUDA (CudaLaunchBounds (l, first :: rest, r), keyword)
+  | `Cuda_alig_spec x -> TQ (map_cuda_alignment_specifier env x)
 
 and map_constructor_try_statement (env : env)
     ((v1, v2, v3, v4) : CST.constructor_try_statement) =
@@ -2696,7 +2779,7 @@ and map_declaration_specifiers (env : env)
       specs1 @ specs2
       |> Either_.partition (function
            | TQ x -> Left x
-           | (A _ | M _ | ST _) as x -> Right x)
+           | (A _ | M _ | ST _ | CUDA _) as x -> Right x)
     in
     let tqs2, tc = t in
     ((tqs @ tqs2, tc), other)
@@ -3616,9 +3699,10 @@ and map_initializer_list (env : env) ((v1, v2, v3, v4) : CST.initializer_list) :
   let v4 = token env v4 (* "}" *) in
   (v1, v2, v4)
 
-and map_lambda_expression (env : env) ((v1, v2, v3, v4) : CST.lambda_expression)
-    =
+and map_lambda_expression (env : env)
+    ((v1, spaces, v2, v3, v4) : CST.lambda_expression) =
   let l, xs, r = map_lambda_capture_specifier env v1 in
+  let f_specs = List_.map (map_cuda_execution_space env) spaces in
   let _v2, ft_requires =
     match v2 with
     | Some (v1, v2) ->
@@ -3655,7 +3739,7 @@ and map_lambda_expression (env : env) ((v1, v2, v3, v4) : CST.lambda_expression)
           ft_requires;
         }
   in
-  let fdef = { f_type; f_body = FBDef (Normal v4); f_specs = [] } in
+  let fdef = { f_type; f_body = FBDef (Normal v4); f_specs } in
   Lambda ((l, xs, r), fdef)
 
 and map_initializer_pair (env : env) (x : CST.initializer_pair) =
@@ -3758,7 +3842,7 @@ and map_namespace_definition (env : env)
   let v2 = token env v2 (* "namespace" *) in
   let v3 =
     match v3 with
-    | Some x -> Some (map_anon_choice_name_id_7bae85c env x)
+    | Some x -> Some (map_anon_choice_type_id_7bae85c env x)
     | None -> None
   in
   let v4 = map_declaration_list env v4 in

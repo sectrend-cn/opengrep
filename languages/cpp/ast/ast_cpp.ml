@@ -241,6 +241,7 @@ and expr =
    * for FunCallSimple too because can have fn(...) where fn is actually
    * a local *)
   | Call of expr * argument list paren
+  | CudaLaunch of expr * cuda_launch_configuration * argument list paren
   (* gccext: x ? /* empty */ : y <=> x ? x : y; *)
   | CondExpr of expr * tok * expr option * tok * expr
   (* should be considered as statements, bad C language *)
@@ -304,6 +305,15 @@ and expr =
   | TypedMetavar of ident * type_
   | DotAccessEllipsis of expr * tok (* '...' *)
   | ExprTodo of todo_category * expr list
+
+and cuda_launch_configuration = {
+  cl_langle : tok;
+  cl_grid : initialiser;
+  cl_block : initialiser;
+  cl_shared_memory : initialiser option;
+  cl_stream : initialiser option;
+  cl_rangle : tok;
+}
 
 and special =
   (* c++ext: *)
@@ -838,6 +848,7 @@ and class_definition = a_class_name option * class_definition_bis
 
 and class_definition_bis = {
   c_kind : class_key wrap;
+  c_qualifiers : type_qualifiers;
   (* c++ext: *)
   c_inherit : base_clause list;
   c_members : class_member sequencable list brace (* new scope *);
@@ -896,6 +907,20 @@ and specifier =
   | M of modifier
   | TQ of type_qualifier wrap
   | ST of storage wrap
+  | CUDA of cuda_specifier wrap
+
+and cuda_specifier =
+  | CudaGlobal
+  | CudaDevice
+  | CudaHost
+  | CudaShared
+  | CudaConstant
+  | CudaManaged
+  | CudaLocal
+  | CudaGridConstant
+  | CudaForceInline
+  | CudaNoInline
+  | CudaLaunchBounds of argument list paren
 
 and attribute =
   (* gccext? __attribute__((...)), double paren *)
@@ -936,6 +961,7 @@ and type_qualifier =
   | NoReturn
   (* https://stackoverflow.com/questions/5323478/how-to-use-extension-and-typeof-in-a-minified-example-in-c *)
   | Extension
+  | CudaAlign of argument list paren
 
 and storage =
   (* only in C, in C++ auto is for TAuto *)

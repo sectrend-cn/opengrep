@@ -837,6 +837,7 @@ $defs:
             - clojure
             - cpp
             - c++
+            - cuda
             - crystal
             - csharp
             - c#

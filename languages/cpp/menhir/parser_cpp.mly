@@ -1307,7 +1307,7 @@ conversion_declarator:
 (* this can come from a simple_declaration/decl_spec *)
 class_specifier: class_head "{" optl(member_specification) "}"
      { let (kind, nameopt, baseopt) = $1 in
-       nameopt, { c_kind = kind;
+       nameopt, { c_kind = kind; c_qualifiers = [];
                   c_inherit = baseopt; c_members = ($2, $3, $4) } }
 
 (* todo in grammar they allow anon class with base_clause, weird.

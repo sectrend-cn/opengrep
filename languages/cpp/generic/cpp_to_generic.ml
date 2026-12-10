@@ -360,6 +360,7 @@ and map_typeC env x : G.type_ =
   | ClassDef ((_, vdef) as v1) ->
       let nopt, cdef = map_class_definition env v1 in
       let _kind, tk = vdef.c_kind in
+      let attrs = map_type_qualifiers env vdef.c_qualifiers in
       let ent, othertype =
         match nopt with
         | None ->
@@ -367,14 +368,14 @@ and map_typeC env x : G.type_ =
               (* todo? gensym *)
               {
                 G.name = OtherEntity (("AnonClass", tk), []);
-                attrs = [];
+                attrs;
                 tparams = None;
               }
             in
             let t = G.OtherType ((Tok.content_of_tok tk, tk), []) |> G.t in
             (ent, t)
         | Some n ->
-            let ent = { G.name = G.EN n; attrs = []; tparams = None } in
+            let ent = { G.name = G.EN n; attrs; tparams = None } in
             let t =
               G.OtherType ((Tok.content_of_tok tk, tk), [ G.T (G.TyN n |> G.t) ])
               |> G.t
@@ -423,7 +424,7 @@ and map_sized_type env (kind, t) : G.type_ =
 and map_type_qualifiers env v : G.attribute list =
   map_of_list (map_qualifier_wrap env) v
 
-and map_qualifier_wrap _env (qu, t) : G.attribute =
+and map_qualifier_wrap env (qu, t) : G.attribute =
   (* old: (map_wrap env (map_type_qualifier env)) *)
   match qu with
   | Const -> G.attr G.Const t
@@ -436,6 +437,9 @@ and map_qualifier_wrap _env (qu, t) : G.attribute =
   | Consteval -> G.unhandled_keywordattr ("ConstEval", t)
   | NoReturn -> G.unhandled_keywordattr ("noreturn", t)
   | Extension -> G.unhandled_keywordattr ("extension", t)
+  | CudaAlign args ->
+      let args = map_paren env (map_of_list (map_argument env)) args in
+      G.NamedAttr (t, H.name_of_id ("__align__", t), args)
 
 and map_expr env x : G.expr =
   match x with
@@ -454,6 +458,11 @@ and map_expr env x : G.expr =
       let v1 = map_expr env v1
       and v2 = map_paren env (map_of_list (map_argument env)) v2 in
       G.Call (v1, v2) |> G.e
+  | CudaLaunch (callee, config, args) ->
+      let callee = map_expr env callee
+      and config = map_cuda_launch_configuration env config
+      and args = map_paren env (map_of_list (map_argument env)) args in
+      H.cuda_launch callee config args
   | CondExpr (v1, v2, v3, v4, v5) ->
       let v1 = map_expr env v1
       and _v2 = map_tok env v2
@@ -683,6 +692,17 @@ and map_expr env x : G.expr =
       let v1 = map_todo_category env v1
       and v2 = map_of_list (map_expr env) v2 in
       G.OtherExpr (v1, v2 |> List_.map (fun e -> G.E e)) |> G.e
+
+and map_cuda_launch_configuration (env : env)
+    ({ cl_langle; cl_grid; cl_block; cl_shared_memory; cl_stream; cl_rangle } :
+      cuda_launch_configuration) : G.arguments =
+  let values =
+    cl_grid :: cl_block :: (Option.to_list cl_shared_memory @ Option.to_list cl_stream)
+  in
+  let args =
+    List_.map (fun (init : initialiser) -> G.Arg (map_initialiser env init)) values
+  in
+  (cl_langle, args, cl_rangle)
 
 and map_special_wrap _env (spec, tk) =
   (match spec with
@@ -1719,11 +1739,10 @@ and map_method_definition env (v1, v2) : G.definition =
 
 
 and map_function_definition env
-    { f_type = v_f_type; f_body = v_f_body; f_specs = v_f_specs } :
+    { f_type = v_f_type; f_body = v_f_body; _ } :
     G.function_definition =
   let kind = function_kind env in
   let env = { env with declaration_context = In_function_body } in
-  let _v_f_specsTODO = map_of_list (map_specifier env) v_f_specs in
   let fbody, _attrsTODO = map_function_body env v_f_body in
   let fparams, fret = map_functionType env v_f_type in
   { G.fkind = (kind, G.fake ""); fparams; frettype = Some fret; fbody; fattrs = [] }
@@ -1846,10 +1865,12 @@ and map_function_definition_body env x =
       in
       (l, (G.OtherStmt (OS_Todo, l2) |> G.s) :: body, r)
 
-and map_lambda_definition env (v1, v2) : G.function_definition =
-  let _v1TODO = map_bracket env (map_of_list (map_lambda_capture env)) v1
-  and v2 = map_function_definition env v2 in
-  v2
+and map_lambda_definition (env : env) ((captures, definition) : lambda_definition) :
+    G.function_definition =
+  let _captures = map_bracket env (map_of_list (map_lambda_capture env)) captures in
+  let lambda = map_function_definition env definition in
+  let fattrs = map_of_list (map_specifier env) definition.f_specs in
+  { lambda with fattrs }
 
 and map_lambda_capture env = function
   | CaptureEq v1 ->
@@ -1898,7 +1919,7 @@ and map_class_definition env (v1, v2) : G.name option * G.class_definition =
   (v1, Option.fold ~none:v2 ~some:(fun n -> mark_constructors n v2) v1)
 
 and map_class_definition_bis env
-    { c_kind = v_c_kind; c_inherit = v_c_inherit; c_members = v_c_members } :
+    { c_kind = v_c_kind; c_inherit = v_c_inherit; c_members = v_c_members; _ } :
     G.class_definition =
   let l, v_c_members, r =
     map_brace env
@@ -2000,6 +2021,25 @@ and map_specifier env x : G.attribute =
   | ST v1 ->
       let v1 = map_storage env v1 in
       v1
+  | CUDA v1 ->
+      let v1 = map_cuda_specifier env v1 in
+      v1
+
+and map_cuda_specifier (env : env) (spec, tok) : G.attribute =
+  match spec with
+  | CudaGlobal -> G.unhandled_keywordattr ("__global__", tok)
+  | CudaDevice -> G.unhandled_keywordattr ("__device__", tok)
+  | CudaHost -> G.unhandled_keywordattr ("__host__", tok)
+  | CudaShared -> G.unhandled_keywordattr ("__shared__", tok)
+  | CudaConstant -> G.unhandled_keywordattr ("__constant__", tok)
+  | CudaManaged -> G.unhandled_keywordattr ("__managed__", tok)
+  | CudaLocal -> G.unhandled_keywordattr ("__local__", tok)
+  | CudaGridConstant -> G.unhandled_keywordattr ("__grid_constant__", tok)
+  | CudaForceInline -> G.unhandled_keywordattr ("__forceinline__", tok)
+  | CudaNoInline -> G.unhandled_keywordattr ("__noinline__", tok)
+  | CudaLaunchBounds args ->
+      let args = map_paren env (map_of_list (map_argument env)) args in
+      G.NamedAttr (tok, H.name_of_id ("__launch_bounds__", tok), args)
 
 and map_attribute env x : G.attribute =
   match x with

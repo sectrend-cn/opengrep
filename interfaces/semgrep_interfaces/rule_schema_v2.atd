@@ -151,6 +151,7 @@ type language = [
   | Clojure      <json name="clojure">
   | Cpp          <json name="cpp">
   | CppSymbol    <json name="c++">
+  | Cuda         <json name="cuda">
   | Crystal      <json name="crystal">
   | Csharp       <json name="csharp">
   | CsharpSymbol <json name="c#">

@@ -1,0 +1,11 @@
+rules:
+  - id: cuda-struct-align-capture
+    patterns:
+      - pattern: |
+          struct __align__($A) $S { int x; };
+      - metavariable-regex:
+          metavariable: $A
+          regex: ^16$
+    message: Struct with alignment $A
+    languages: [cpp]
+    severity: WARNING

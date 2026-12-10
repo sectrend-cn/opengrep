@@ -1,0 +1,6 @@
+rules:
+  - id: sdaa-capture
+    pattern: $KERNEL <<<$GRID, $BLOCK>>>(...)
+    message: SDAA kernel launch captured through the CUDA frontend
+    languages: [cuda]
+    severity: WARNING

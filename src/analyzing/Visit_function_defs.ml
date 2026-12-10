@@ -418,6 +418,13 @@ let fold_with_parent_path ~(lang : Lang.t)
     ast;
   !acc_ref
 
+(* Execution configuration is evaluated at the launch site. Only the kernel
+   arguments participate in callee resolution and callback extraction. *)
+let call_graph_expr (expr : G.expr) : G.expr =
+  match H.cuda_launch_of_expr expr.G.e with
+  | Some (callee, _, args) -> { expr with G.e = G.Call (callee, args) }
+  | None -> expr
+
 (* Visitor for Call expressions at top-level only (skips function bodies).
    Handles both function calls f(...) and method calls obj.m(...) *)
 class ['self] toplevel_call_visitor =
@@ -425,8 +432,9 @@ class ['self] toplevel_call_visitor =
     inherit [_] G.iter_no_id_info as super
     method! visit_function_definition _ _ = ()
     method! visit_expr f e =
-      (match e.G.e with
-      | G.Call (callee, args) -> f e callee args
+      let call = call_graph_expr e in
+      (match call.G.e with
+      | G.Call (callee, args) -> f call callee args
       | _ -> ());
       super#visit_expr f e
   end

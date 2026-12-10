@@ -189,6 +189,10 @@ let file_type_of_file file =
   | "C" -> PL (Cplusplus e)
   | "cc" -> PL (Cplusplus e)
   | "cxx" -> PL (Cplusplus e)
+  | "cu"
+  | "cuh"
+  | "scpp" ->
+      PL (Cplusplus e)
   (* used in libstdc++ *)
   | "tcc" -> PL (Cplusplus e)
   | "m"

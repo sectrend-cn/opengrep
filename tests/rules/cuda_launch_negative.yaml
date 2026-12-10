@@ -1,0 +1,6 @@
+rules:
+  - id: cuda-launch-negative
+    pattern: $KERNEL <<<$GRID, $BLOCK>>>(...)
+    message: CUDA kernel launch
+    languages: [cuda]
+    severity: WARNING

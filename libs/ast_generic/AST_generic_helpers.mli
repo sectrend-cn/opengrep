@@ -12,6 +12,15 @@ val code_point_of_quoted_text : string -> int option
 
 exception NotAnExpr
 
+(** A CUDA kernel launch carries its callee, execution configuration and kernel
+    arguments in source order. *)
+val cuda_launch :
+  AST_generic.expr -> AST_generic.arguments -> AST_generic.arguments -> AST_generic.expr
+
+val cuda_launch_of_expr :
+  AST_generic.expr_kind ->
+  (AST_generic.expr * AST_generic.arguments * AST_generic.arguments) option
+
 (* A parameter that a call fills implicitly, outside its positional
  * arguments: a Scala `using` parameter ([AST_generic.using_tag]). *)
 val is_context_param : AST_generic.parameter -> bool

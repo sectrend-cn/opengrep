@@ -2929,6 +2929,24 @@ and expr_aux env ?(void = false) g_expr : stmts * exp =
           in
           call_generic env ~void tok eorig e (Tok.unsafe_fake_bracket apply_arg)
       end
+  | G.OtherExpr (("CudaLaunch", _), _) as launch -> (
+      match H.cuda_launch_of_expr launch with
+      | Some (callee, (tok, config, _), args) ->
+          (* Configuration values are consumed by the launch, before the kernel
+             arguments. Keep their reads in the CFG at their source locations. *)
+          let config_ss =
+            List.concat_map
+              (fun (arg : G.argument) ->
+                let ss, value = argument env arg in
+                let reads, _, _ =
+                  aux_var ~force:true env tok (IL_helpers.exp_of_arg value)
+                in
+                ss @ reads)
+              config
+          in
+          let call_ss, call_exp = call_generic env ~void:true tok eorig callee args in
+          (config_ss @ call_ss, call_exp)
+      | None -> impossible (G.E g_expr))
   (* Clojure: a kind of macroexpansion (macroexpand-1). *)
   | G.OtherExpr ((todo_kind, tok), _ :: _)
     when env.lang =*= Lang.Clojure && CLJ_ME1.is_macroexpandable todo_kind ->

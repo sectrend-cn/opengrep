@@ -1,0 +1,11 @@
+rules:
+  - id: cuda-device-lambda
+    pattern: "[] __device__ (int x) { return x; }"
+    message: Lambda with device execution space
+    languages: [cuda]
+    severity: WARNING
+  - id: cuda-host-device-lambda
+    pattern: "[] __host__ __device__ (int x) { return x; }"
+    message: Lambda with host and device execution spaces
+    languages: [cuda]
+    severity: WARNING

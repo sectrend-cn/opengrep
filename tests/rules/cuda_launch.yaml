@@ -1,0 +1,10 @@
+rules:
+  - id: cuda-launch
+    patterns:
+      - pattern-either:
+          - pattern: $KERNEL <<<$GRID, $BLOCK>>>(...)
+          - pattern: $KERNEL <<<$GRID, $BLOCK, $SHARED>>>(...)
+          - pattern: $KERNEL <<<$GRID, $BLOCK, $SHARED, $STREAM>>>(...)
+    message: CUDA kernel launch
+    languages: [cuda]
+    severity: WARNING

@@ -1,0 +1,10 @@
+rules:
+  - id: cuda-launch-parameters
+    mode: taint
+    languages: [cuda]
+    message: Tainted kernel parameter
+    pattern-sources:
+      - pattern: source()
+    pattern-sinks:
+      - pattern: consume(...)
+    severity: WARNING

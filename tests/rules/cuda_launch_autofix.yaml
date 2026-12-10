@@ -1,0 +1,19 @@
+rules:
+  - id: cuda-plain-call
+    languages: [cuda]
+    pattern: kernel($X)
+    fix: replacement($X)
+    message: Plain kernel call
+    severity: WARNING
+  - id: cuda-nullary-launch
+    languages: [cuda]
+    pattern: idle <<<$G, $B>>>()
+    fix: idle_replacement()
+    message: Nullary kernel launch
+    severity: WARNING
+  - id: cuda-launch-args
+    languages: [cuda]
+    pattern: sequence <<<$G, $B>>>($...ARGS)
+    fix: rewritten($...ARGS)
+    message: CUDA kernel argument list
+    severity: WARNING

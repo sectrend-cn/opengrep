@@ -1,0 +1,7 @@
+rules:
+  - id: cuda-struct-align-eight
+    pattern: |
+      struct __align__(8) $S { int x; };
+    message: Struct with eight-byte alignment
+    languages: [cpp]
+    severity: WARNING

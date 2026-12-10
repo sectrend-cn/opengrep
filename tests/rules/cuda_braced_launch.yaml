@@ -1,0 +1,6 @@
+rules:
+  - id: cuda-braced-launch
+    pattern: kernel<<<{2, 3}, {4, 5}>>>()
+    message: Launch with the specified grid and block dimensions
+    languages: [cuda]
+    severity: WARNING

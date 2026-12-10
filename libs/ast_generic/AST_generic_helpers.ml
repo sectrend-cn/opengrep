@@ -49,6 +49,21 @@ let code_point_of_quoted_text (text : string) : int option =
   then code_point_of_text (String.sub text 1 (len - 2))
   else None
 
+let cuda_launch (callee : expr) ((langle, config, rangle) : arguments)
+    ((lparen, args, rparen) : arguments) : expr =
+  OtherExpr
+    ( ("CudaLaunch", langle),
+      [ E callee; Args config; Tk rangle; Tk lparen; Args args; Tk rparen ] )
+  |> G.e
+
+let cuda_launch_of_expr (kind : expr_kind) : (expr * arguments * arguments) option =
+  match kind with
+  | OtherExpr
+      ( ("CudaLaunch", langle),
+        [ E callee; Args config; Tk rangle; Tk lparen; Args args; Tk rparen ] ) ->
+      Some (callee, (langle, config, rangle), (lparen, args, rparen))
+  | _ -> None
+
 let name_of_ids_with_opt_typeargs xs =
   match List.rev xs with
   | [] -> failwith "name_of_ids_with_opt_typeargs: empty ids"

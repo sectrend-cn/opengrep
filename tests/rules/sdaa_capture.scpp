@@ -1,0 +1,9 @@
+__global__ void kernel(int *out) {
+  __shared__ float red[32];
+  out[threadIdx.x] = red[0];
+}
+
+void launch(int *out) {
+  // ruleid: sdaa-capture
+  kernel<<<1, 32>>>(out);
+}

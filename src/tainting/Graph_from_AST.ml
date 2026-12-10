@@ -307,6 +307,7 @@ let extract_calls ~(lang : Lang.t)
   let calls, callbacks =
     Walker.fold_exprs_in_fdef ~skip_nested_fdefs:skip_nested
       (fun ((calls, callbacks) as acc) e ->
+        let e = Visit_function_defs.call_graph_expr e in
         match e.G.e with
         | G.Call ({ e = G.IdSpecial (G.Op _, _); _ }, _) -> acc
         | G.Call (callee, args) ->
@@ -401,7 +402,7 @@ let extract_calls ~(lang : Lang.t)
   (* Same fold scope as [calls] so [total]/[resolved] are commensurable. *)
   let total =
     Walker.fold_exprs_in_fdef ~skip_nested_fdefs:skip_nested (fun n e ->
-      match e.G.e with
+      match (Visit_function_defs.call_graph_expr e).G.e with
       | G.Call ({ e = G.IdSpecial (G.Op _, _); _ }, _) -> n
       | G.Call _ | G.New _ -> n + 1
       | _ -> n) 0 fdef
@@ -449,6 +450,7 @@ let extract_toplevel_calls ~(lang : Lang.t)
         identify_callee ~func_lookup ~caller_parent_path:[] ~call_arity callee)
   in
   Walker.fold_exprs_in_program ~skip_nested_fdefs:true (fun acc e ->
+    let e = Visit_function_defs.call_graph_expr e in
     match e.G.e with
     | G.Call (callee, args) ->
       let call_arity =
@@ -479,6 +481,7 @@ let extract_toplevel_hof_callbacks
     (ast : G.program) : (fn_id * Tok.t) list =
   (* Filter operator pseudo-calls: PEP 604 unions would emit spurious callback edges. *)
   Walker.fold_exprs_in_program ~skip_nested_fdefs:true (fun acc e ->
+    let e = Visit_function_defs.call_graph_expr e in
     match e.G.e with
     | G.Call ({ e = G.IdSpecial (G.Op _, _); _ }, _) -> acc
     | G.Call (_, args) ->

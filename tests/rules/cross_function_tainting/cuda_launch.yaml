@@ -1,0 +1,23 @@
+rules:
+  - id: cuda-launch-argument-taint
+    mode: taint
+    pattern-sources:
+      - pattern: source()
+    pattern-sinks:
+      - patterns:
+          - pattern: $KERNEL <<<$GRID, $BLOCK, $SHARED, $STREAM>>>($ARG)
+          - focus-metavariable: $ARG
+    message: Tainted CUDA kernel argument
+    languages: [cuda]
+    severity: WARNING
+  - id: cuda-launch-stream-taint
+    mode: taint
+    pattern-sources:
+      - pattern: source()
+    pattern-sinks:
+      - patterns:
+          - pattern: $KERNEL <<<$GRID, $BLOCK, $SHARED, $STREAM>>>(...)
+          - focus-metavariable: $STREAM
+    message: Tainted CUDA stream
+    languages: [cuda]
+    severity: WARNING

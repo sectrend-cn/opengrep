@@ -1,0 +1,6 @@
+rules:
+  - id: cuda-launch-deep
+    languages: [cuda]
+    pattern: observe(<... nested() ...>)
+    message: Nested call in observed expression
+    severity: WARNING

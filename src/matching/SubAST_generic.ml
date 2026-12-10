@@ -167,9 +167,13 @@ let subexprs_of_expr with_symbolic_propagation e =
          |> List.concat_map Option.to_list)
   | Yield (_, eopt, _) -> Option.to_list eopt
   | StmtExpr st -> subexprs_of_stmt st
-  | OtherExpr (_, anys) ->
-      (* in theory we should go deeper in any *)
-      subexprs_of_any_list anys
+  | OtherExpr (_, anys) as other -> (
+      match H.cuda_launch_of_expr other with
+      | Some (callee, config, args) ->
+          callee :: (subexprs_of_args config @ subexprs_of_args args)
+      | None ->
+          (* in theory we should go deeper in any *)
+          subexprs_of_any_list anys)
   | RawExpr x -> Raw_tree.anys x |> subexprs_of_any_list
   | Lambda def -> subexprs_of_stmt (H.funcbody_to_stmt def.fbody)
   | Xml { xml_attrs; xml_body; _ } ->

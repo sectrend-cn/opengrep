@@ -1,0 +1,6 @@
+rules:
+  - id: cuda-syncthreads
+    pattern: __syncthreads()
+    message: CUDA block synchronization
+    languages: [cpp]
+    severity: WARNING

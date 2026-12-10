@@ -1,0 +1,6 @@
+rules:
+  - id: cuda-launch-bounds-three
+    pattern: __global__ void __launch_bounds__(128, 2, 4) $K() {}
+    message: Kernel with a maximum of four blocks per cluster
+    languages: [cuda]
+    severity: WARNING

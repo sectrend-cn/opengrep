@@ -878,6 +878,12 @@ let lang_classification_tests () =
       (assert_classified_as ~label:"foo.mts" "foo.mts" [ Lang.Ts ]);
     t ".cts files classify as TypeScript"
       (assert_classified_as ~label:"foo.cts" "foo.cts" [ Lang.Ts ]);
+    t ".cu files classify as C++"
+      (assert_classified_as ~label:"foo.cu" "foo.cu" [ Lang.Cpp ]);
+    t ".cuh files classify as C++"
+      (assert_classified_as ~label:"foo.cuh" "foo.cuh" [ Lang.Cpp ]);
+    t ".scpp files classify as C++"
+      (assert_classified_as ~label:"foo.scpp" "foo.scpp" [ Lang.Cpp ]);
   ]
 
 (*****************************************************************************)
@@ -926,7 +932,7 @@ let taint_partial_parse_tests () =
 
 (* An XML element is a call of the function with its tag in JSX, where it
    is a component, but not in Scala, whose XML literals are data. *)
-let xml_element_call_graph_tests () =
+let call_graph_tests () =
   (* whether the graph has nodes for `render` and `caller`, and whether it
      has an edge from `render` to `caller` (an edge goes from the callee to
      the caller) *)
@@ -955,6 +961,9 @@ let xml_element_call_graph_tests () =
       t "a Scala XML element is not a call" (fun () ->
           Alcotest.(check (pair bool bool)) "nodes, no edge" (true, false)
             (render_and_caller Lang.Scala (dir / "xml_element.scala")));
+      t "a cuda launch calls the kernel" (fun () ->
+          Alcotest.(check (pair bool bool)) "nodes and an edge" (true, true)
+            (render_and_caller Lang.Cpp (dir / "cuda_launch.cu")));
       t "a JSX element is a call" (fun () ->
           Alcotest.(check (pair bool bool)) "nodes and an edge" (true, true)
             (render_and_caller Lang.Js (dir / "xml_element.jsx")));
@@ -963,7 +972,7 @@ let xml_element_call_graph_tests () =
 let tests () =
   List_.flatten
     [
-      xml_element_call_graph_tests ();
+      call_graph_tests ();
       (* full testing for many languages *)
       lang_regression_tests ~polyglot_pattern_path;
       lang_autofix_tests ~polyglot_pattern_path;
