@@ -1,0 +1,6 @@
+(library
+ (public_name parser_cpp.cuda)
+ (name cuda_syntax)
+ (libraries
+  commons lib_parsing lib_parsing_tree_sitter
+  parser_cpp.ast tree-sitter-lang.cpp tree-sitter-lang.cuda))

@@ -54,6 +54,7 @@ and pl_type =
   (* mainstream *)
   | C of string
   | Cplusplus of string
+  | Cuda
   | Java
   | Kotlin
   | Csharp
@@ -134,9 +135,9 @@ and media_type = Sound of string | Picture of string | Video of string
  * filenames, so it has to be fast!
  *)
 let file_type_of_file file =
-  let _d, b, e = Filename_.dbe_of_filename_noext_ok !!file in
+  let _d, b, ext = Filename_.dbe_of_filename_noext_ok !!file in
   (* extensions are not case sensitive, at least on windows! *)
-  let e = String.lowercase_ascii e in
+  let e = String.lowercase_ascii ext in
   match e with
   | "ml"
   | "mli"
@@ -189,6 +190,7 @@ let file_type_of_file file =
   | "C" -> PL (Cplusplus e)
   | "cc" -> PL (Cplusplus e)
   | "cxx" -> PL (Cplusplus e)
+  | ("cu" | "cuh") when String.equal e ext -> PL Cuda
   (* used in libstdc++ *)
   | "tcc" -> PL (Cplusplus e)
   | "m"

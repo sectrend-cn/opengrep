@@ -1,0 +1,8 @@
+rules:
+  - id: cuda-explicit-stream
+    languages: [cuda]
+    severity: INFO
+    message: Kernel $K uses the explicit stream argument $STREAM.
+    patterns:
+      - pattern: $K<<<$GRID, $BLOCK, $BYTES, $STREAM>>>(...)
+      - focus-metavariable: $STREAM

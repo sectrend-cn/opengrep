@@ -279,8 +279,9 @@ let split_jobs_by_language ?(content_path : (Fpath.t -> Fpath.t) option)
                     && Find_targets.Explicit_targets.mem conf.explicit_targets
                          content
                   in
-                  bypass_language_detection
-                  || Filter_target.filter_target_for_xlang xlang content)
+                  if bypass_language_detection then
+                    Filter_target.accepts_explicit_analyzer xlang target_fpath
+                  else Filter_target.filter_target_for_xlang xlang content)
          in
          if List_.null targets && not (XlangSet.mem xlang extract_languages)
          then None
@@ -341,7 +342,7 @@ let targets_and_rules_for_files (files : Fpath.t list) (rules : Rule.t list) :
   (* Test targets are explicit, like the files named on the command line of
    * a scan, and the rules are the ones a scan runs, a JavaScript rule taking
    * TypeScript targets too. A target whose extension belongs to no language
-   * of the rules is analysed by every rule.
+   * of the rules is analysed by each allowed explicit analyzer.
    *)
   let has_a_rule_language_extension (file : Fpath.t) : bool =
     add_typescript_to_javascript_rules_hack rules

@@ -271,6 +271,7 @@ let inspect_file_p (lang : Lang.t) path =
     | Clojure
     | Cpp
     | Crystal
+    | Cuda
     | Dart
     | Elixir
     | Go

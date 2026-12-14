@@ -11,6 +11,7 @@ type t =
 | Cpp
 | Crystal
 | Csharp
+| Cuda
 | Dart
 | Dockerfile
 | Elixir
@@ -192,6 +193,19 @@ let list = [
   exts = [{|.cs|}];
   maturity = Ga;
   example_ext = None;
+  excluded_exts = [];
+  reverse_exts = None;
+  shebangs = [];
+  tags = [];
+};
+{
+  id = Cuda;
+  id_string = "cuda";
+  name = "CUDA";
+  keys = [{|cuda|}];
+  exts = [{|.cu|}; {|.cuh|}];
+  maturity = Alpha;
+  example_ext = Some {|.cu|};
   excluded_exts = [];
   reverse_exts = None;
   shebangs = [];

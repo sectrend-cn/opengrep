@@ -24,6 +24,7 @@ type t = Language.t =
   | Cpp
   | Crystal
   | Csharp
+  | Cuda
   | Dart
   | Dockerfile
   | Elixir
@@ -131,6 +132,10 @@ val lang_of_filename_exn : Fpath.t -> t
 (* accept any variants *)
 val is_js : t -> bool
 val is_c_cpp : t -> bool
+
+(* These languages require an explicit rule or pattern language. Their
+   extensions select only their own parser, even on explicit targets. *)
+val explicit_languages : t list
 
 val is_caseless : t -> bool
 val has_caseless_identifiers : t -> bool

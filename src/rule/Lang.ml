@@ -50,6 +50,7 @@ type t = Language.t =
   | Cpp
   | Crystal
   | Csharp
+  | Cuda
   | Dart
   | Dockerfile
   | Elixir
@@ -96,8 +97,10 @@ let is_js lang =
 
 let is_c_cpp lang =
   match lang with
-  | C | Cpp -> true
+  | C | Cpp | Cuda -> true
   |_ -> false
+
+let explicit_languages = [ Cuda ]
 
 let is_caseless lang =
   match lang with
@@ -152,6 +155,7 @@ let langs_of_filename filename =
   | FT.PL (FT.C "c") -> [ C ]
   | FT.PL (FT.C "h") -> [ C; Cpp ]
   | FT.PL (FT.Cplusplus _) -> [ Cpp ]
+  | FT.PL FT.Cuda -> [ Cuda ]
   | FT.PL FT.Crystal -> [ Crystal ]
   | FT.PL (FT.OCaml ("ml" | "mli")) -> [ Ocaml ]
   | FT.PL FT.Java -> [ Java ]

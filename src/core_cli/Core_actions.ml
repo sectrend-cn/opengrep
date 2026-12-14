@@ -116,6 +116,10 @@ let dump_il (caps : < Cap.stdout >) file =
   Visit_function_defs.visit report_func_def_with_name ast
 [@@action]
 
+let v1_json (lang : Lang.t) (ast : AST_generic.program) : string =
+  AST_generic_to_v1.program ~include_attributes:(Lang.equal lang Lang.Cuda) ast
+  |> Ast_generic_v1_j.string_of_program
+
 let dump_v1_json ~(get_lang : unit -> Language.t option) file =
   let lang =
     match get_lang () with
@@ -131,8 +135,7 @@ let dump_v1_json ~(get_lang : unit -> Language.t option) file =
       let { Parsing_result2.ast; skipped_tokens; _ } =
         Parse_target.parse_and_resolve_name lang file
       in
-      let v1 = AST_generic_to_v1.program ast in
-      let s = Ast_generic_v1_j.string_of_program v1 in
+      let s = v1_json lang ast in
       UCommon.pr s;
       if skipped_tokens <> [] then
         Logs.warn (fun m -> m "fail to fully parse %s" !!file))
@@ -142,8 +145,7 @@ let generate_ast_json file =
   match Lang.langs_of_filename file with
   | lang :: _ ->
       let ast = Parse_target.parse_and_resolve_name_warn_if_partial lang file in
-      let v1 = AST_generic_to_v1.program ast in
-      let s = Ast_generic_v1_j.string_of_program v1 in
+      let s = v1_json lang ast in
       let file = !!file ^ ".ast.json" |> Fpath.v in
       UFile.write_file file s;
       Logs.info (fun m -> m "saved JSON output in %s" !!file)

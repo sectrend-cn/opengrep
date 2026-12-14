@@ -502,6 +502,8 @@ let langs_of_pattern (pat, xlang_opt) : (Xlang.t list, Rule_error.t) result =
         Lang.assoc
         |> List_.map (fun (_k, l) -> l)
         |> List_.deduplicate
+        |> List_.exclude (fun (lang : Lang.t) ->
+               List.exists (Lang.equal lang) Lang.explicit_languages)
         (* TODO: we currently get a segfault with the Dart parser
            * (for example on a pattern like ': string (* filename *)'), so we
            * skip Dart for now (which anyway is not really supported).

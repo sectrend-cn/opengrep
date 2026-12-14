@@ -179,6 +179,24 @@
     "tags": []
   },
   {
+    "id": "cuda",
+    "name": "CUDA",
+    "keys": [
+      "cuda"
+    ],
+    "maturity": "alpha",
+    "exts": [
+      ".cu",
+      ".cuh"
+    ],
+    "example_ext": ".cu",
+    "excluded_exts": [],
+    "reverse_exts": null,
+    "shebangs": [],
+    "is_target_language": true,
+    "tags": []
+  },
+  {
     "id": "dart",
     "name": "Dart",
     "keys": [

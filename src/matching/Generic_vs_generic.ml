@@ -1135,6 +1135,10 @@ and m_expr ?(is_root = false) ?(arguments_have_changed = true) a b =
       B.Call ({ e = B.IdSpecial (B.Op bop, tokb); _ }, bargs) ) ->
       m_call_op aop toka aargs bop tokb bargs
   (* boilerplate *)
+  | G.CudaLaunch (a, ac, aa), B.CudaLaunch (b, bc, ba) ->
+      let* () = m_expr a b in
+      let* () = m_arguments (H.cuda_config_arguments ac) (H.cuda_config_arguments bc) in
+      m_arguments aa ba
   | G.Call (a1, a2), B.Call (b1, b2) ->
       m_expr a1 b1 >>= fun () -> m_arguments a2 b2
   | G.New (_a0, a1, _a2, a3), B.New (_b0, b1, _b2, b3) ->
@@ -1255,6 +1259,7 @@ and m_expr ?(is_root = false) ?(arguments_have_changed = true) a b =
   | _, G.N (G.Id _) ->
       m_with_symbolic_propagation ~is_root (fun b1 -> m_expr a b1) b
   | G.ArrayAccess _, _
+  | G.CudaLaunch _, _
   | G.Call _, _
   | G.Container _, _
   | G.Comprehension _, _
@@ -3439,7 +3444,7 @@ and m_definition_kind a b =
       with_lang (fun lang ->
         match lang with
         | Lang.C
-        | Lang.Cpp ->
+        | Lang.Cpp | Lang.Cuda ->
           m_parameter_list a1 (Tok.unbracket b1) >>= fun () -> m_type_ a2 b2
         | _ -> fail ())
   | G.VarDef a1, B.VarDef b1 -> m_variable_definition a1 b1

@@ -76,10 +76,20 @@ let parse_pattern options lang str =
              [
                PfffPat
                  (fun x -> Parse_cpp.any_of_string Flag_parsing_cpp.Cplusplus x);
-               TreeSitterPat Parse_cpp_tree_sitter.parse_pattern;
+               TreeSitterPat (Parse_cpp_tree_sitter.parse_pattern ~dialect:Cpp);
              ]
       in
-      Cpp_to_generic.any
+      Cpp_to_generic.any ~dialect:Cpp
+        ?parsing_opt:
+          (Option.map (fun x -> x.Rule_options_t.cpp_parsing_pref) options)
+        any
+  | Lang.Cuda ->
+      let any =
+        run_pattern
+          [ TreeSitterPat (Parse_cpp_tree_sitter.parse_pattern ~dialect:Cuda) ]
+          str
+      in
+      Cpp_to_generic.any ~dialect:Cuda
         ?parsing_opt:
           (Option.map (fun x -> x.Rule_options_t.cpp_parsing_pref) options)
         any

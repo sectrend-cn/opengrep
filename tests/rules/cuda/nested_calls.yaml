@@ -1,0 +1,6 @@
+rules:
+  - id: cuda-width-call
+    languages: [cuda]
+    severity: INFO
+    message: Review the call that computes the width from $N.
+    pattern: width($N)

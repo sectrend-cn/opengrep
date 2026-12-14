@@ -712,7 +712,7 @@ let is_resolvable_name_ctx env lang =
       | Lang.Php
       | Lang.Scala
       | Lang.C
-      | Lang.Cpp ->
+      | Lang.Cpp | Lang.Cuda ->
           true
       | _ -> false)
 
@@ -736,7 +736,7 @@ let resolved_name_kind env lang =
       | Lang.Php
       | Lang.Scala
       | Lang.C (* can happen for macros inside structs *)
-      | Lang.Cpp ->
+      | Lang.Cpp | Lang.Cuda ->
           EnclosedVar
       | _ -> raise Impossible)
 
@@ -1958,7 +1958,7 @@ let namespaces_of_lang (lang : Lang.t) : (module Lang_namespaces.NAMESPACES) =
   | Lang.Java -> (module Namespaces_java)
   | Lang.Kotlin -> (module Namespaces_kotlin)
   | Lang.C -> (module Namespaces_c)
-  | Lang.Cpp -> (module Namespaces_cpp)
+  | Lang.Cpp | Lang.Cuda -> (module Namespaces_cpp)
   | Lang.Csharp -> (module Namespaces_csharp)
   | Lang.Ts -> (module Namespaces_typescript)
   | Lang.Go -> (module Namespaces_go)

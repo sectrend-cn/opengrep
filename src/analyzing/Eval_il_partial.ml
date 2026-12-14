@@ -156,7 +156,7 @@ let int_can_equal_float (lang : Lang.t) (op : G.operator) : bool =
   match (lang, op) with
   | (Lang.Js | Lang.Ts), (G.Eq | G.NotEq | G.PhysEq | G.NotPhysEq) -> true
   | ( ( Lang.Python | Lang.Python2 | Lang.Python3 | Lang.Java | Lang.C
-      | Lang.Cpp | Lang.Scala | Lang.Dart | Lang.Ruby | Lang.Php | Lang.Vb ),
+      | Lang.Cpp | Lang.Cuda | Lang.Scala | Lang.Dart | Lang.Ruby | Lang.Php | Lang.Vb ),
       (G.Eq | G.NotEq) ) ->
       true
   | _ -> false

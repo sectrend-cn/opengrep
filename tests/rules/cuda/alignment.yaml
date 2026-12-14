@@ -1,0 +1,17 @@
+rules:
+  - id: cuda-aligned-struct
+    languages: [cuda]
+    severity: INFO
+    message: Struct $S requests $A bytes of alignment.
+    patterns:
+      - pattern: |
+          struct __align__($A) $S { int *$P; };
+      - metavariable-regex:
+          metavariable: $A
+          regex: '^16$'
+  - id: cuda-aligned-field
+    languages: [cuda]
+    severity: INFO
+    message: Field $P of struct $S requests 16 bytes of alignment.
+    pattern: |
+      struct $S { __align__(16) int *$P; };

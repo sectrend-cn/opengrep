@@ -6,6 +6,7 @@ let lang_has_no_dollar_ids =
     | C
     | Circom
     | Cpp
+    | Cuda
     | Csharp
     | Dart
     | Elixir

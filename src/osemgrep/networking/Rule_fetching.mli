@@ -44,8 +44,8 @@ val no_config_given_message : string
 val partition_rules_and_invalid :
   rules_and_origin list -> Rule_error.rules_and_invalid
 
-(* The languages the pattern parses in: the given one, or all the languages
-   it parses in when none is given. With a language, the pattern parse
+(* The languages the pattern parses in: the given one, or the languages
+   eligible for inference when none is given. With a language, the pattern parse
    error is returned. *)
 val langs_of_pattern :
   string * Xlang.t option -> (Xlang.t list, Rule_error.t) result

@@ -210,6 +210,10 @@ let dump_tree_sitter_cst (lang : Lang.t) (file : Fpath.t) : unit =
       Tree_sitter_cpp.Parse.file !!file
       |> dump_and_print_errors Tree_sitter_cpp.Boilerplate.dump_tree
            Tree_sitter_cpp.Boilerplate.dump_extras
+  | Lang.Cuda ->
+      Tree_sitter_cuda.Parse.file !!file
+      |> dump_and_print_errors Tree_sitter_cuda.Boilerplate.dump_tree
+           Tree_sitter_cuda.Boilerplate.dump_extras
   | Lang.Html ->
       Tree_sitter_html.Parse.file !!file
       |> dump_and_print_errors Tree_sitter_html.Boilerplate.dump_tree
@@ -295,6 +299,8 @@ let test_parse_tree_sitter lang root_paths =
              | Lang.C
              | Lang.Cpp ->
                  Tree_sitter_cpp.Parse.file file |> fail_on_error |> ignore
+             | Lang.Cuda ->
+                 Tree_sitter_cuda.Parse.file file |> fail_on_error |> ignore
              | Lang.Html ->
                  Tree_sitter_html.Parse.file file |> fail_on_error |> ignore
              | Lang.Php ->

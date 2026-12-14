@@ -871,7 +871,8 @@ iteration:
  | Tdo statement Twhile "(" expr ")" ";"
      { DoWhile ($1, $2, $3, ($4, $5, $6), $7) }
  | Tfor "(" for_init_stmt expr_statement expr? ")" statement
-     { For ($1, ($2, ForClassic ($3, fst $4, $5), $6), $7) }
+     { let cond = Option.map (fun (e : expr) -> CondClassic e) (fst $4) in
+       For ($1, ($2, ForClassic ($3, cond, $5), $6), $7) }
  (* c++ext: *)
  | Tfor "(" for_range_decl ":" for_range_init ")" statement
      { For ($1, ($2, ForRange (None, $3, $4, $5), $6), $7) }
@@ -1307,7 +1308,7 @@ conversion_declarator:
 (* this can come from a simple_declaration/decl_spec *)
 class_specifier: class_head "{" optl(member_specification) "}"
      { let (kind, nameopt, baseopt) = $1 in
-       nameopt, { c_kind = kind;
+       nameopt, { c_kind = kind; c_qualifiers = [];
                   c_inherit = baseopt; c_members = ($2, $3, $4) } }
 
 (* todo in grammar they allow anon class with base_clause, weird.

@@ -296,6 +296,136 @@ let check_scanned_in_git_repo (caps : Scan_subcommand.caps) (msg : string)
                    Fpath.to_string m.path)
             |> List.sort String.compare)))
 
+let test_cuda_targets (caps : Scan_subcommand.caps) () =
+  let rules =
+    {|
+rules:
+  - {id: cpp-only, languages: [cpp], pattern: 'probe()', message: m, severity: INFO}
+  - {id: cuda-only, languages: [cuda], pattern: 'probe()', message: m, severity: INFO}
+  - {id: both, languages: [cpp, cuda], pattern: 'probe()', message: m, severity: INFO}
+  - {id: generic, languages: [generic], pattern: probe, message: m, severity: INFO}
+  - {id: regex, languages: [regex], pattern-regex: probe, message: m, severity: INFO}
+  - id: mixed-restrict
+    languages: [cpp, cuda]
+    pattern: void $F(float *__restrict__ $P) { ... }
+    message: m
+    severity: INFO
+  - id: launch
+    languages: [cpp, cuda]
+    pattern: kernel<<<1, 32>>>(...)
+    message: m
+    severity: INFO
+  - id: reversed
+    languages: [cuda, cpp]
+    pattern: kernel<<<1, 32>>>(...)
+    message: m
+    severity: INFO
+|}
+  in
+  let source = "void f(float *__restrict__ p) { probe(); }\n" in
+  let files =
+    [
+      F.File ("rules.yml", rules);
+      F.dir "src"
+        [
+          F.File ("a.cpp", source);
+          F.File ("b.cu", "void f() { probe(); kernel<<<1, 32>>>(); }\n");
+          F.File ("c.cuh", source);
+          F.File ("d.scpp", source);
+        ];
+    ]
+  in
+  let check (args : string list) (expected : string list) =
+    let actual =
+      json_matches caps args
+      |> List_.map (fun (m : Semgrep_output_v1_t.cli_match) ->
+             Fpath.basename m.path ^ "/" ^ Rule_ID.to_string m.check_id)
+      |> List.sort String.compare
+    in
+    Alcotest.(check (list string)) (String.concat " " args) expected actual
+  in
+  with_env_app_token (fun () ->
+      Testutil_git.with_git_repo files (fun (_ : Fpath.t) ->
+          let expected =
+            [
+              "a.cpp/both"; "a.cpp/cpp-only"; "a.cpp/generic";
+              "a.cpp/mixed-restrict"; "a.cpp/regex";
+              "b.cu/both"; "b.cu/cuda-only"; "b.cu/generic"; "b.cu/launch";
+              "b.cu/regex"; "b.cu/reversed";
+              "c.cuh/both"; "c.cuh/cuda-only"; "c.cuh/generic";
+              "c.cuh/mixed-restrict"; "c.cuh/regex";
+            ]
+          in
+          check [ "--config"; "rules.yml"; "src" ]
+            (expected @ [ "d.scpp/generic"; "d.scpp/regex" ]);
+          check
+            [ "--config"; "rules.yml"; "--scan-unknown-extensions";
+              "src/a.cpp"; "src/b.cu"; "src/c.cuh" ]
+            expected;
+          check
+            [ "-l"; "cuda"; "-e"; "probe()"; "--scan-unknown-extensions";
+              "src/a.cpp"; "src/d.scpp" ]
+            []))
+
+let test_cuda_launch_ranges (caps : Scan_subcommand.caps) () =
+  let targets =
+    [
+      "tests/parsing/cuda/ranges.cu";
+      "tests/parsing_errors/cuda_missing_grid.cu";
+      "tests/parsing_errors/cuda_missing_paren.cu";
+      "tests/parsing_errors/cuda_long_config.cu";
+    ]
+  in
+  let args = [ "--config"; "tests/rules/cuda/launch_arguments.yaml" ] @ targets in
+  let actual =
+    json_matches caps args
+    |> List_.map (fun (m : Semgrep_output_v1_t.cli_match) ->
+           (Fpath.basename m.path, m.start.line, m.extra.message))
+    |> List.sort Stdlib.compare
+  in
+  Alcotest.(check (list (triple string int string))) "only unrepaired launches"
+    [
+      ( "cuda_missing_grid.cu",
+        3,
+        "Kernel kernel uses configuration (1, 32) and arguments ()." );
+      ( "ranges.cu",
+        2,
+        "Kernel (kernel<int>) uses configuration ((n + 31) / 32, (8 * 4)) and \
+         arguments ((n + m) * 32, m / (n + 1))." );
+    ]
+    actual
+
+let test_cuda_explicit_analyzers () =
+  let cu = Fpath.v "kernel.cu" and cpp = Fpath.v "host.cpp" in
+  let cuda_lang = Xlang.of_lang Lang.Cuda and cpp_lang = Xlang.of_lang Lang.Cpp in
+  let allowed (file : Fpath.t) (lang : Xlang.t) =
+    let pattern = Parse_rule.parse_fake_xpattern lang "probe()" |> Result.get_ok in
+    let rule = Rule.rule_of_xpattern lang pattern in
+    let targets, _ = Core_runner.targets_and_rules_for_files [ file ] [ rule ] in
+    let target = Target.mk_target ~target_proj_path:Not_in_project lang file in
+    let selected, skipped =
+      Core_scan.targets_of_config
+        { Core_scan_config.default with target_source = Targets [ target ] }
+    in
+    (List.length targets, List.length selected, List.length skipped)
+  in
+  let check = Alcotest.(check (triple int int int)) in
+  F.with_tempfiles ~chdir:true [ F.file "kernel.cu"; F.file "host.cpp" ]
+    (fun (_ : Fpath.t) ->
+      check "test and core select CUDA" (1, 1, 0) (allowed cu cuda_lang);
+      check "test and core select C++" (1, 1, 0) (allowed cpp cpp_lang);
+      check "test and core skip C++ on CUDA" (0, 0, 1) (allowed cu cpp_lang);
+      check "test and core skip CUDA on C++" (0, 0, 1) (allowed cpp cuda_lang))
+
+let test_cuda_pattern_language () =
+  let cuda = Xlang.of_lang Lang.Cuda in
+  let includes_cuda (language : Xlang.t option) =
+    Rule_fetching.langs_of_pattern ("probe()", language)
+    |> Result.get_ok |> List.exists (Xlang.equal cuda)
+  in
+  Alcotest.(check bool) "implicit languages" false (includes_cuda None);
+  Alcotest.(check bool) "explicit CUDA" true (includes_cuda (Some cuda))
+
 let tests (caps : < Scan_subcommand.caps >) =
   Testo.categorize "Osemgrep Scan targets (e2e)"
     ((filecount_dirs
@@ -730,6 +860,10 @@ let tests (caps : < Scan_subcommand.caps >) =
            ~rule:"rules/eqeq-python.yaml" ~targets:[]
            ~extra_files:[ F.dir "targets" [ target_dir "script" ] ]
            ~extra_args:[ "targets/script" ]);
+      t "cuda source and header targets" (test_cuda_targets caps);
+      t "cuda launch ranges and recovery" (test_cuda_launch_ranges caps);
+      t "cuda explicit analyzers in test and core" test_cuda_explicit_analyzers;
+      t "cuda requires an explicit pattern language" test_cuda_pattern_language;
       (* A rule for one language runs on the files of that language only.
          python: test_language_filtering *)
       t "language filtering" ~checked_output:(Testo.stdout ())

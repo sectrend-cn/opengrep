@@ -831,6 +831,7 @@ and expr_kind =
   | IdSpecial of special wrap
   (* operators and function application *)
   | Call of expr * arguments
+  | CudaLaunch of expr * cuda_launch_configuration bracket * arguments
   (* IntepolatedString of expr list is simulated with a
    * Call(IdSpecial (Concat ...)) *)
   (* Regexp templates are interpolated strings. Constant regexps aren't
@@ -965,6 +966,17 @@ and expr_kind =
   (* Embed an untranslated or partially translated subtree generated
      by ocaml-tree-sitter *)
   | RawExpr of raw_tree
+
+and cuda_launch_configuration =
+  | CudaConfig of cuda_dimensions
+  | CudaConfigPattern of expr (* A single ... or $...CFG in a pattern. *)
+
+and cuda_dimensions = {
+  grid : expr;
+  block : expr;
+  shared_memory : expr option;
+  stream : expr option;
+}
 
 and literal =
   | Bool of bool wrap

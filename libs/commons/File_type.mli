@@ -22,6 +22,7 @@ and pl_type =
   | Script of string
   | C of string
   | Cplusplus of string
+  | Cuda
   | Java
   | Kotlin
   | Csharp

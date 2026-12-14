@@ -70,10 +70,13 @@ let just_parse_with_lang lang file : Parsing_result2.t =
   | Lang.Cpp ->
       run file
         [
-          TreeSitter Parse_cpp_tree_sitter.parse;
+          TreeSitter (Parse_cpp_tree_sitter.parse ~dialect:Cpp);
           Pfff (throw_tokens Parse_cpp.parse);
         ]
-        Cpp_to_generic.program
+        (Cpp_to_generic.program ~dialect:Cpp)
+  | Lang.Cuda ->
+      run file [ TreeSitter (Parse_cpp_tree_sitter.parse ~dialect:Cuda) ]
+        (Cpp_to_generic.program ~dialect:Cuda)
   | Lang.Go ->
       run file
         [

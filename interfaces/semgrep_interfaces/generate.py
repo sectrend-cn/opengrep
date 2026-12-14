@@ -282,6 +282,14 @@ LANGUAGES : List[Language] = [
         shebangs=[]
     ),
     Language(
+        id_="cuda",
+        name="CUDA",
+        keys=["cuda"],
+        exts=[".cu", ".cuh"],
+        example_ext=".cu",
+        maturity=Maturity.ALPHA,
+    ),
+    Language(
         id_="dart",
         name="Dart",
         keys=["dart"],

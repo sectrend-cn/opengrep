@@ -99,6 +99,13 @@ let parse_languages ~id (options : Rule_options_t.t) langs :
       let/ langs =
         xs |> List_.map (parse_language ~id:rule_id) |> Base.Result.all
       in
+      (* The first language parses the pattern. A shared C++ and CUDA
+         rule needs the CUDA grammar in either language order. *)
+      let langs =
+        if List.exists (Lang.equal Lang.Cuda) langs then
+          List_.deduplicate (Lang.Cuda :: langs)
+        else langs
+      in
       match langs with
       | [] -> error rule_id (snd id) "we need at least one language"
       | x :: xs -> Ok (Some langs, Xlang.L (x, xs)))

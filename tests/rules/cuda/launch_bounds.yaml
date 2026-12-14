@@ -1,0 +1,11 @@
+rules:
+  - id: cuda-large-launch-bound
+    languages: [cuda]
+    severity: INFO
+    message: Kernel $K allows up to $THREADS threads per block.
+    patterns:
+      - pattern: |
+          __global__ void __launch_bounds__($THREADS, ...) $K(...) { ... }
+      - metavariable-comparison:
+          metavariable: $THREADS
+          comparison: $THREADS > 512

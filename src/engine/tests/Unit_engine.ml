@@ -48,6 +48,7 @@ let full_lang_info =
     (Lang.Cairo, "cairo", ".cairo");
     (Lang.Clojure, "clojure", ".clj");
     (Lang.Cpp, "cpp", ".cpp");
+    (Lang.Cuda, "cuda", ".cu");
     (Lang.Crystal, "crystal", ".cr");
     (Lang.Csharp, "csharp", ".cs");
     (Lang.Dart, "dart", ".dart");
@@ -874,6 +875,9 @@ let lang_classification_tests () =
       (assert_classified_as ~label:"foo.go" "foo.go" [ Lang.Go ]);
     t ".mod files other than go.mod still classify as Go"
       (assert_classified_as ~label:"foo.mod" "foo.mod" [ Lang.Go ]);
+    t "cuda source and header extensions" (fun () ->
+        assert_classified_as ~label:"source" "foo.cu" [ Lang.Cuda ] ();
+        assert_classified_as ~label:"header" "foo.cuh" [ Lang.Cuda ] ());
     t ".mts files classify as TypeScript"
       (assert_classified_as ~label:"foo.mts" "foo.mts" [ Lang.Ts ]);
     t ".cts files classify as TypeScript"

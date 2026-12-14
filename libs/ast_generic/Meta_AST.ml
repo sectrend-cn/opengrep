@@ -360,6 +360,18 @@ and vof_expr e =
   | Call (v1, v2) ->
       let v1 = vof_expr v1 and v2 = vof_arguments v2 in
       OCaml.VSum ("Call", [ v1; v2 ])
+  | CudaLaunch (callee, config, args) ->
+      let dimensions (x : cuda_launch_configuration) =
+        match x with
+        | CudaConfig { grid; block; shared_memory; stream } ->
+            OCaml.VDict
+              [ ("grid", vof_expr grid); ("block", vof_expr block);
+                ("shared_memory", OCaml.vof_option vof_expr shared_memory);
+                ("stream", OCaml.vof_option vof_expr stream) ]
+        | CudaConfigPattern e -> vof_expr e
+      in
+      OCaml.VSum ("CudaLaunch",
+        [ vof_expr callee; vof_bracket dimensions config; vof_arguments args ])
   | New (v0, v1, v2, v3) ->
       let v0 = vof_tok v0 in
       let v1 = vof_type_ v1 and v2 = vof_id_info v2 and v3 = vof_arguments v3 in

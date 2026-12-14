@@ -350,6 +350,7 @@ let langs_with_error_tolerance =
     (Lang.Python, Strict);
     (Lang.C, Strict);
     (Lang.Cpp, Strict);
+    (Lang.Cuda, Strict);
     (Lang.Php, Strict);
     (Lang.Ocaml, Strict);
     (* recursive descent parser *)
@@ -371,4 +372,78 @@ let langs_with_error_tolerance =
     (Lang.Cpp, Missing_tokens);
   ]
 
-let tests () = make_tests langs_with_error_tolerance
+let cuda_launch_ast () =
+  let module G = AST_generic in
+  let ast =
+    Parse_target.parse_and_resolve_name_strict Lang.Cuda
+      (Fpath.v "tests/rules/cuda/launch_arguments.cu")
+  in
+  let launches = ref [] in
+  let visitor =
+    object
+      inherit [_] G.iter_no_id_info as super
+
+      method! visit_expr () (e : G.expr) =
+        (match e.e with
+        | G.CudaLaunch (_, (l, G.CudaConfig d, r), (lp, args, rp)) ->
+            Alcotest.(check (list string)) "delimiters" [ "<<<"; ">>>"; "("; ")" ]
+              (List.map Tok.content_of_tok [ l; r; lp; rp ]);
+            launches :=
+              (Option.is_some d.shared_memory, Option.is_some d.stream, List.length args)
+              :: !launches
+        | G.CudaLaunch (_, (_, G.CudaConfigPattern _, _), _) ->
+            Alcotest.fail "pattern-only configuration in target"
+        | _ -> ());
+        super#visit_expr () e
+    end
+  in
+  visitor#visit_program () ast;
+  Alcotest.(check (list (triple bool bool int))) "bytes, stream, argument count"
+    [ (false, false, 0); (true, false, 1); (true, true, 2) ]
+    (List.rev !launches)
+
+let cuda_member_initializer () =
+  let module V = Ast_generic_v1_t in
+  let ast =
+    Parse_target.parse_and_resolve_name_strict Lang.Cuda
+      (Fpath.v "tests/parsing/cuda/member_initializer.cu")
+  in
+  let member (field : V.field) =
+    match field with
+    | `F
+        (`DefStmt
+          (_, `FuncDef { fbody = `FBStmt (`Block (_, body, _)); _ })) -> (
+        match body with
+        | `OtherStmt
+            ( _,
+              [
+                `Name (`Id ((field, _), _));
+                `Anys [ `Ar (`Arg (`N (`Id ((arg, _), _)))) ];
+              ] )
+          :: _ ->
+            Some (field, arg)
+        | _ -> None)
+    | _ -> None
+  in
+  match AST_generic_to_v1.program ~include_attributes:true ast with
+  | [ `DefStmt (_, `ClassDef { cbody = _, fields, _; _ }) ] ->
+      Alcotest.(check (list (pair string string))) "initialized members"
+        [ ("x", "n") ] (List.filter_map member fields)
+  | _ -> Alcotest.fail "Expected a class declaration"
+
+let cuda_pattern_errors () =
+  List.iter
+    (fun (pattern : string) ->
+      match Parse_pattern.parse_pattern Lang.Cuda pattern with
+      | Ok _ -> Alcotest.fail ("accepted invalid pattern " ^ pattern)
+      | Error _ -> ()
+      | exception Parsing.Parse_error -> ())
+    [ "f<<<>>>()"; "f<<<1>>>()"; "f<<<1,2,3,4,5>>>()"; "f<<<1,2>>>(" ]
+
+let tests () =
+  make_tests langs_with_error_tolerance
+  @ [
+      t "cuda constructor member export" cuda_member_initializer;
+      t "cuda typed launch configuration" cuda_launch_ast;
+      t "cuda invalid launch patterns" cuda_pattern_errors;
+    ]

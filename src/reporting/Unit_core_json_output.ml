@@ -151,4 +151,12 @@ let test_core_unique_key =
           "keys should not match" match1 match2);
      ]
 
-let tests = Testo.categorize "Core_json_output" test_core_unique_key
+let empty_argument_capture =
+  Testo.create "empty argument list in a message" (fun () ->
+      let ctx = Metavar_replacement.of_bindings [ ("$...ARGS", Metavariable.Args []) ] in
+      Alcotest.(check string) "interpolate an empty argument list" "f()"
+        (Metavar_replacement.interpolate_metavars "f($...ARGS)" ctx))
+
+let tests =
+  Testo.categorize "Core_json_output"
+    (empty_argument_capture :: test_core_unique_key)

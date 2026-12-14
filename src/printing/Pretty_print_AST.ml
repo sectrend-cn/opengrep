@@ -95,7 +95,7 @@ type lang_kind = CLikeSemiColon | Other
 
 let _lang_kind = function
   | Lang.C
-  | Lang.Cpp
+  | Lang.Cpp | Lang.Cuda
   | Lang.Java
   | Lang.Apex
   | Lang.Csharp
@@ -248,7 +248,7 @@ and if_stmt env (tok, e, s, sopt) =
     | Lang.Java
     | Lang.Go
     | Lang.C
-    | Lang.Cpp
+    | Lang.Cpp | Lang.Cuda
     | Lang.Csharp
     | Lang.Json
     | Lang.Jsonnet
@@ -327,7 +327,7 @@ and while_stmt env (tok, e, s) =
     | Lang.Apex
     | Lang.Java
     | Lang.C
-    | Lang.Cpp
+    | Lang.Cpp | Lang.Cuda
     | Lang.Csharp
     | Lang.Kotlin
     | Lang.Json
@@ -380,7 +380,7 @@ and do_while stmt env (s, e) =
     | Lang.Apex
     | Lang.Java
     | Lang.C
-    | Lang.Cpp
+    | Lang.Cpp | Lang.Cuda
     | Lang.Csharp
     | Lang.Kotlin
     | Lang.Js
@@ -435,7 +435,7 @@ and for_stmt env (for_tok, hdr, s) =
     | Lang.Apex
     | Lang.Java
     | Lang.C
-    | Lang.Cpp
+    | Lang.Cpp | Lang.Cuda
     | Lang.Csharp
     | Lang.Vb
     | Lang.Kotlin
@@ -540,7 +540,7 @@ and def_stmt env (entity, def_kind) =
       | Lang.Apex
       | Lang.Java
       | Lang.C
-      | Lang.Cpp
+      | Lang.Cpp | Lang.Cuda
       | Lang.Csharp
       | Lang.Vb
       | Lang.Kotlin ->
@@ -610,6 +610,10 @@ and expr env e =
   | N (IdQualified qualified_info) -> id_qualified env qualified_info
   | IdSpecial (sp, tok) -> special env (sp, tok)
   | Call (e1, e2) -> call env (e1, e2)
+  | CudaLaunch (callee, (_, config, _), (_, args, _)) ->
+      F.sprintf "%s<<<%s>>>(%s)" (expr env callee)
+        (tuple env (AST_generic_helpers.cuda_config_exprs config))
+        (arguments env args)
   | New (_, t, _, es) -> new_call env (t, es)
   | L x -> literal env x
   | Container (Tuple, (_, es, _)) -> F.sprintf "(%s)" (tuple env es)

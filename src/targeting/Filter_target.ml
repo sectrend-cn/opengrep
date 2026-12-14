@@ -19,9 +19,33 @@
 (* Helpers *)
 (*************************************************************************)
 
+let explicit_extensions =
+  List_.map
+    (fun (lang : Lang.t) -> (lang, Lang.ext_of_lang lang))
+    Lang.explicit_languages
+
 (*************************************************************************)
 (* Entry points *)
 (*************************************************************************)
+
+(* A supplied analyzer normally overrides detection. A language requiring
+   explicit selection owns its extensions in both directions. Standard
+   input has no extension and still accepts a supplied analyzer. *)
+let accepts_explicit_analyzer (analyzer : Xlang.t) (path : Fpath.t) : bool =
+  match analyzer with
+  | L (lang, _) ->
+      let file = Fpath.to_string path in
+      List.for_all
+        (fun ((owner, exts) : Lang.t * string list) ->
+          let matches = List.exists (Filename.check_suffix file) exts in
+          if Lang.equal lang owner then
+            matches || String.equal (Filename.extension file) ""
+          else not matches)
+        explicit_extensions
+  | LRegex
+  | LSpacegrep
+  | LAliengrep ->
+      true
 
 (* Used by Core_runner.split_jobs_by_language() *)
 let filter_target_for_xlang (xlang : Xlang.t) (path : Fpath.t) : bool =

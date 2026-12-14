@@ -33,6 +33,18 @@ module Log = Log_ast_generic.Log
 
 let str_of_ident = fst
 
+(* Expose configuration slots to the argument list matcher in source order.
+   Omitted slots must stay absent, even if their runtime default is zero. *)
+let cuda_config_exprs (config : cuda_launch_configuration) : expr list =
+  match config with
+  | CudaConfig { grid; block; shared_memory; stream } ->
+      grid :: block :: (Option.to_list shared_memory @ Option.to_list stream)
+  | CudaConfigPattern e -> [ e ]
+
+let cuda_config_arguments ((l, config, r) : cuda_launch_configuration bracket) :
+    arguments =
+  (l, List_.map (fun e -> Arg e) (cuda_config_exprs config), r)
+
 let code_point_of_text (text : string) : int option =
   if Int.equal (String.length text) 0 then None
   else

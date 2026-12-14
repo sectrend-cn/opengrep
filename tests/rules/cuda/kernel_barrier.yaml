@@ -1,0 +1,11 @@
+rules:
+  - id: cuda-kernel-barrier
+    languages: [cuda]
+    severity: INFO
+    message: Review the block barrier in kernel $K.
+    patterns:
+      - pattern-inside: |
+          __global__ void $K(...) { ... }
+      - pattern-either:
+          - pattern: __syncthreads()
+          - pattern: __syncthreads_count($PREDICATE)

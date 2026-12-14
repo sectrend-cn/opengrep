@@ -1,0 +1,19 @@
+rules:
+  - id: cuda-register-limit
+    languages: [cuda]
+    severity: INFO
+    message: Kernel $K limits each thread to $N registers.
+    pattern: |
+      __global__ void __maxnreg__($N) $K(...) { ... }
+  - id: cuda-inline-hint
+    languages: [cuda]
+    severity: INFO
+    message: Device function $F requests link-time inlining.
+    pattern: |
+      __device__ __inline_hint__ int $F(...) { ... }
+  - id: cuda-grid-constant
+    languages: [cuda]
+    severity: INFO
+    message: Kernel $K declares $VALUE as a grid constant.
+    pattern: |
+      __global__ void $K(const __grid_constant__ int $VALUE) { ... }

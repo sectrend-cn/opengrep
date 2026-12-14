@@ -1,0 +1,6 @@
+rules:
+  - id: cuda-launch-arguments
+    languages: [cuda]
+    severity: INFO
+    message: Kernel $K uses configuration ($...CFG) and arguments ($...ARGS).
+    pattern: $K<<<$...CFG>>>($...ARGS)

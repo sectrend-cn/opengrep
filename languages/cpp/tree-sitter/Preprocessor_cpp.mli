@@ -1,4 +1,4 @@
-module CST = Tree_sitter_cpp.CST
+module CST = Tree_sitter_cuda.CST
 
 type ifdef_token =
   [ `Ifdef of Tree_sitter_run.Token.t (* pattern #[ 	]*ifdef *)

@@ -1,0 +1,8 @@
+rules:
+  - id: cuda-implicit-stream
+    languages: [cuda]
+    severity: INFO
+    message: Kernel $K omits the stream argument.
+    patterns:
+      - pattern: $K<<<...>>>(...)
+      - pattern-not: $K<<<$GRID, $BLOCK, $BYTES, $STREAM>>>(...)

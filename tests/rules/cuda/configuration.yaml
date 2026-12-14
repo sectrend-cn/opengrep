@@ -1,0 +1,16 @@
+rules:
+  - id: cuda-grid-block
+    languages: [cuda]
+    message: Kernel $K launches grid $G with block size $B.
+    severity: INFO
+    pattern: $K<<<$G, $B, ...>>>(...)
+  - id: cuda-dimensions-only
+    languages: [cuda]
+    message: Kernel $K supplies just the grid and block.
+    severity: INFO
+    pattern: $K<<<$G, $B>>>(...)
+  - id: cuda-explicit-zero
+    languages: [cuda]
+    message: Kernel $K requests zero dynamic shared memory on stream $S.
+    severity: INFO
+    pattern: $K<<<$G, $B, 0, $S>>>(...)

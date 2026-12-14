@@ -1,0 +1,7 @@
+rules:
+  - id: cuda-device-lambda
+    languages: [cuda]
+    severity: INFO
+    message: This lambda declares device execution.
+    pattern: |
+      [] __device__ (int $X) { ... }

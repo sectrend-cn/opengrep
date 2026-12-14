@@ -1,0 +1,6 @@
+rules:
+  - id: cuda-aligned-forward-declaration
+    languages: [cuda]
+    message: Forward declaration of $S specifies 16-byte alignment.
+    severity: INFO
+    pattern: struct __align__(16) $S;

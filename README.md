@@ -32,7 +32,7 @@ More information: [opengrep.dev](https://opengrep.dev/)
 - Fine-grained memory and time limits
 - Compatible with Semgrep rules
 
-**Supported Languages:** Apex · Bash · C · C++ · C# · Clojure · Crystal · Dart · Dockerfile · Elixir · Go · HTML · Java · JavaScript · JSON · Jsonnet · JSX · Julia · Kotlin · Lisp · Lua · OCaml · PHP · Python · R · Ruby · Rust · Scala · Scheme · Solidity · Swift · Terraform · TSX · TypeScript · Visual Basic · XML · YAML · Generic (ERB, Jinja, etc.)
+**Supported Languages:** Apex · Bash · C · C++ · C# · Clojure · Crystal · [CUDA](languages/cuda/README.md) · Dart · Dockerfile · Elixir · Go · HTML · Java · JavaScript · JSON · Jsonnet · JSX · Julia · Kotlin · Lisp · Lua · OCaml · PHP · Python · R · Ruby · Rust · Scala · Scheme · Solidity · Swift · Terraform · TSX · TypeScript · Visual Basic · XML · YAML · Generic (ERB, Jinja, etc.)
 
 ## Installation
 
@@ -75,6 +75,7 @@ together in the directory you install them to.
 
 ## Documentation
 
+- [Writing CUDA search rules](languages/cuda/README.md)
 - [Wiki](https://github.com/opengrep/opengrep/wiki) - tutorials and language guides
 - [Intrafile Tainting Tutorial](https://github.com/opengrep/opengrep/wiki/Intrafile-tainting-tutorial)
 - [Higher-Order Functions Tutorial](https://github.com/opengrep/opengrep/wiki/Higher-order-functions-tutorial)

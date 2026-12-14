@@ -66,6 +66,10 @@
 (* Tokens *)
 (*****************************************************************************)
 
+module Dialect = struct
+  type t = Cpp | Cuda
+end
+
 type tok = Tok.t [@@deriving show]
 
 (* a shortcut to annotate some information with token/position information *)
@@ -214,7 +218,7 @@ and typeC =
  * Note that certain types like size_t, ssize_t, int8_t are considered
  * primitive types by tree-sitter-c, but are converted in TypeName here.
  *)
-and primitive_type = TVoid | TBool | TChar | TInt | TFloat | TDouble
+and primitive_type = TVoid | TImplicitVoid | TBool | TChar | TInt | TFloat | TDouble
 and sized_type = TSigned | TUnsigned | TShort | TLong
 and type_qualifiers = type_qualifier wrap list
 
@@ -241,6 +245,7 @@ and expr =
    * for FunCallSimple too because can have fn(...) where fn is actually
    * a local *)
   | Call of expr * argument list paren
+  | CudaLaunch of expr * cuda_launch_configuration bracket * argument list paren
   (* gccext: x ? /* empty */ : y <=> x ? x : y; *)
   | CondExpr of expr * tok * expr option * tok * expr
   (* should be considered as statements, bad C language *)
@@ -304,6 +309,15 @@ and expr =
   | TypedMetavar of ident * type_
   | DotAccessEllipsis of expr * tok (* '...' *)
   | ExprTodo of todo_category * expr list
+
+and cuda_launch_configuration =
+  | CudaConfig of {
+      grid : initialiser;
+      block : initialiser;
+      shared_memory : initialiser option;
+      stream : initialiser option;
+    }
+  | CudaConfigPattern of expr
 
 and special =
   (* c++ext: *)
@@ -517,7 +531,7 @@ and condition_subject =
 and condition_clause = condition_initializer option * condition_subject
 
 and for_header =
-  | ForClassic of a_expr_or_vars * expr option * expr option
+  | ForClassic of a_expr_or_vars * condition_subject option * expr option
   (* c++0x? TODO: var_decl can be DStructrured_binding with vinit = None  *)
   | ForRange of
       (* since c++20 *)
@@ -838,6 +852,7 @@ and class_definition = a_class_name option * class_definition_bis
 
 and class_definition_bis = {
   c_kind : class_key wrap;
+  c_qualifiers : type_qualifiers;
   (* c++ext: *)
   c_inherit : base_clause list;
   c_members : class_member sequencable list brace (* new scope *);
@@ -896,6 +911,23 @@ and specifier =
   | M of modifier
   | TQ of type_qualifier wrap
   | ST of storage wrap
+  | CUDA of cuda_specifier wrap
+
+and cuda_specifier =
+  | CudaGlobal
+  | CudaDevice
+  | CudaHost
+  | CudaShared
+  | CudaConstant
+  | CudaManaged
+  | CudaLocal
+  | CudaGridConstant
+  | CudaForceInline
+  | CudaNoInline
+  | CudaInlineHint
+  | CudaLaunchBounds of argument list paren
+  | CudaClusterDims of argument list paren
+  | CudaMaxRegisters of argument list paren
 
 and attribute =
   (* gccext? __attribute__((...)), double paren *)
@@ -936,6 +968,7 @@ and type_qualifier =
   | NoReturn
   (* https://stackoverflow.com/questions/5323478/how-to-use-extension-and-typeof-in-a-minified-example-in-c *)
   | Extension
+  | CudaAlign of argument list paren
 
 and storage =
   (* only in C, in C++ auto is for TAuto *)

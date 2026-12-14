@@ -14,7 +14,7 @@
  *)
 open Fpath_.Operators
 open Either_
-module CST = Tree_sitter_cpp.CST
+module CST = Tree_sitter_cuda.CST
 module H = Parse_tree_sitter_helpers
 module HPfff = Parser_cpp_mly_helper
 module P = Preprocessor_cpp
@@ -41,12 +41,18 @@ let recover_when_partial_error = true
 (* Helpers *)
 (*****************************************************************************)
 
-type env = unit H.env
+type env = Cuda_syntax.env
 
 let token = H.token
 let fake = Tok.unsafe_fake_tok
 let fb = Tok.fake_bracket
 let str = H.str
+
+let implicit_void (env : env) (tok : tok) =
+  match env.extra with
+  | Cuda_syntax.Source (Cuda, _) | Pattern Cuda ->
+      (nQ, TPrimitive (TImplicitVoid, tok))
+  | Source (Cpp, _) | Pattern Cpp -> tvoid tok
 
 (* for declarators *)
 let id x = x
@@ -766,8 +772,8 @@ let map_gnu_asm_goto_list (env : env) ((v1, v2) : CST.gnu_asm_goto_list) =
   in
   v2
 
-let map_anon_choice_name_id_d3c4b5f (env : env)
-    (x : CST.anon_choice_name_id_d3c4b5f) =
+let map_anon_choice_type_id_d3c4b5f (env : env)
+    (x : CST.anon_choice_type_id_d3c4b5f) =
   match x with
   | `Id tok -> str env tok (* pattern [a-zA-Z_]\w* *)
   (* TODO: should return an either? *)
@@ -1071,8 +1077,8 @@ let preproc_ifdef_poly (type item) ~(map_item : env -> item -> 'out list)
   let dir2 = IfdefEndif v5 in
   (CppIfdef dir1 :: v3) @ v4 @ [ CppIfdef dir2 ]
 
-let map_anon_choice_name_id_dd8d494 (env : env)
-    (x : CST.anon_choice_name_id_dd8d494) =
+let map_anon_choice_type_id_dd8d494 (env : env)
+    (x : CST.anon_choice_type_id_dd8d494) =
   match x with
   | `Id tok -> StrIdent (str env tok)
   | `Str_lit x -> StrLit (map_string_literal env x)
@@ -1094,12 +1100,12 @@ let map_preproc_params (env : env) ((v1, v2, v3) : CST.preproc_params) =
   let v2 =
     match v2 with
     | Some (v1, v2) ->
-        let v1 = map_anon_choice_name_id_d3c4b5f env v1 in
+        let v1 = map_anon_choice_type_id_d3c4b5f env v1 in
         let v2 =
           List_.map
             (fun (v1, v2) ->
               let _v1 = token env v1 (* "," *) in
-              let v2 = map_anon_choice_name_id_d3c4b5f env v2 in
+              let v2 = map_anon_choice_type_id_d3c4b5f env v2 in
               v2)
             v2
         in
@@ -1303,14 +1309,14 @@ let map_operator_name (env : env) ((v1, v2) : CST.operator_name) =
 
 and map_concatenated_string (env : env) ((v1, v2, v3) : CST.concatenated_string)
     =
-  let v1 = map_anon_choice_name_id_dd8d494 env v1 in
+  let v1 = map_anon_choice_type_id_dd8d494 env v1 in
   let v2 =
     StrLit
       (match v2 with
       | `Str_lit x -> map_string_literal env x
       | `Raw_str_lit x -> map_raw_string_literal env x)
   in
-  let v3 = List_.map (map_anon_choice_name_id_dd8d494 env) v3 in
+  let v3 = List_.map (map_anon_choice_type_id_dd8d494 env) v3 in
   MultiString (v1 :: v2 :: v3)
 
 let map_gnu_asm_output_operand (env : env)
@@ -1393,8 +1399,8 @@ let map_preproc_include (env : env) ((v1, v2, v3) : CST.preproc_include) =
   let _v3 = token env v3 (* "\n" *) in
   Include (v1, v2)
 
-let map_anon_choice_name_id_7bae85c (env : env)
-    (x : CST.anon_choice_name_id_7bae85c) =
+let map_anon_choice_type_id_7bae85c (env : env)
+    (x : CST.anon_choice_type_id_7bae85c) =
   match x with
   | `Id tok ->
       (* pattern \$?(\p{XID_Start}|_|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})(\p{XID_Continue}|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})* *)
@@ -1425,7 +1431,7 @@ let map_namespace_alias_definition (env : env)
     str env v2
   in
   let v3 = (* "=" *) token env v3 in
-  let v4 = map_anon_choice_name_id_7bae85c env v4 in
+  let v4 = map_anon_choice_type_id_7bae85c env v4 in
   let v5 = (* ";" *) token env v5 in
   [ X (D (NamespaceAlias (v1, v2, v3, v4, v5))) ]
 
@@ -1695,24 +1701,25 @@ and map_anon_choice_arg_list_e4b6f8f (env : env)
       let x = map_initializer_list env x in
       Inits x
 
-and map_anon_choice_decl_opt_gnu_asm_exp_2c80446 (env : env)
-    (x : CST.anon_choice_decl_opt_gnu_asm_exp_2c80446) =
-  match x with
-  | `Decl_opt_gnu_asm_exp (v1, v2) ->
-      let v1 = map_declarator env v1 in
-      let _v2 =
-        match v2 with
-        | Some x -> Some (map_gnu_asm_statement env x)
-        | None -> None
-      in
-      fun t specs ->
-        let v_specs = specs in
-        make_onedecl ~v_name:v1.dn ~v_type:(v1.dt t) ~v_init:None ~v_specs
-  | `Init_decl x ->
-      let x, init = map_init_declarator env x in
-      fun t specs ->
-        let v_specs = specs in
-        make_onedecl ~v_name:x.dn ~v_type:(x.dt t) ~v_init:(Some init) ~v_specs
+and map_variable_declarator (env : env)
+    (x : CST.anon_choice_decl_rep_attr_spec_opt_gnu_asm_exp_28ac79e) =
+  let decl, attrs, v_init =
+    match x with
+    | `Decl_rep_attr_spec_opt_gnu_asm_exp (decl, attrs, asm) ->
+        let _asm = Option.map (map_gnu_asm_statement env) asm in
+        (map_declarator env decl, attrs, None)
+    | `Init_decl x ->
+        let decl, attrs, init = map_init_declarator env x in
+        (decl, attrs, Some init)
+  in
+  let suffix =
+    List_.map
+      (fun (a : CST.attribute_specifier) -> A (map_attribute_specifier env a))
+      attrs
+  in
+  fun (t : type_) (specs : specifier list) ->
+    let v_specs = match suffix with [] -> specs | _ -> specs @ suffix in
+    make_onedecl ~v_name:decl.dn ~v_type:(decl.dt t) ~v_init ~v_specs
 
 and map_anon_choice_opt___exte___exp_16c9151 (env : env)
     (x : CST.anon_choice_opt___exte___exp_16c9151) : argument =
@@ -2262,6 +2269,13 @@ and map_call_expression (env : env) (x : CST.call_expression) : expr =
       let t = parse_primitive_type env v1 in
       let v2 = map_argument_list env v2 in
       ConstructedObject (t, Args v2)
+  | `Exp_cuda_launch_conf_arg_list (_, ((left, _, _) as config), _)
+    when Cuda_syntax.repaired env config ->
+      ExprTodo (("InvalidCudaLaunch", token env left), [])
+  | `Exp_cuda_launch_conf_arg_list (callee, config, args) ->
+      let callee = map_expression env callee in
+      let config = Cuda_syntax.configuration env map_anon_choice_exp_3078596 config in
+      CudaLaunch (callee, config, map_argument_list env args)
 
 and map_case_statement (env : env) ((v1, v2, v3) : CST.case_statement) =
   let tcolon = (* ":" *) token env v2 in
@@ -2302,18 +2316,19 @@ and map_catch_clause (env : env) ((v1, v2, v3) : CST.catch_clause) : handler =
   (v1, (l, ExnDecl param, r), v3)
 
 and map_class_declaration (env : env) ((v1, v2, v3, v4) : CST.class_declaration)
-    cwrap =
+    (cwrap : class_key wrap) =
   (* We need to add specifiers in more locations. Currently it does not
      fit into ClasName or ClassDec, which is a more radical change than
      I would like to make right now.
   *)
-  let _specs_TODO =
+  let specs =
     let v1 =
       List_.map
         (fun x ->
           match x with
           | `Attr_spec x -> A (map_attribute_specifier env x)
-          | `Alignas_spec x -> M (map_alignas_specifier env x))
+          | `Alignas_spec x -> M (map_alignas_specifier env x)
+          | `Cuda_alig_spec x -> TQ (Cuda_syntax.alignment env map_expression x))
         v1
     in
     let v2 =
@@ -2326,16 +2341,23 @@ and map_class_declaration (env : env) ((v1, v2, v3, v4) : CST.class_declaration)
     in
     v1 @ v2 @ v3
   in
-  let v4 = map_class_declaration_item env v4 cwrap in
-  (nQ, v4)
+  let tqs, _ =
+    Either_.partition
+      (function
+        | TQ x -> Left x
+        | (A _ | M _ | ST _ | CUDA _) as x -> Right x)
+      specs
+  in
+  map_class_declaration_item env v4 cwrap tqs
 
 and map_class_declaration_item (env : env)
-    ((v1, v2) : CST.class_declaration_item) cwrap =
+    ((v1, v2) : CST.class_declaration_item) (cwrap : class_key wrap)
+    (qualifiers : type_qualifiers) : type_ =
   let v1 =
     match v1 with
     | `Class_name x ->
         let x = map_class_name env x in
-        ClassName (cwrap, x)
+        (qualifiers, ClassName (cwrap, x))
     | `Opt_class_name_opt_virt_spec_opt_base_class_clause_field_decl_list
         (v1, v2, v3, v4) ->
         let v1 =
@@ -2358,12 +2380,13 @@ and map_class_declaration_item (env : env)
           ( v1,
             {
               c_kind = cwrap;
+              c_qualifiers = qualifiers;
               c_inherit =
                 v3 |> List_.map (fun clause -> { clause with i_virtual = v2 });
               c_members = v4;
             } )
         in
-        ClassDef cdef
+        (nQ, ClassDef cdef)
   in
   let _v2_TODO =
     match v2 with
@@ -2464,14 +2487,16 @@ and map_condition_clause (env : env) ((v1, v2, v3, v4) : CST.condition_clause) :
     | Some x -> Some (map_init_statement env x)
     | None -> None
   in
-  let v3 =
-    match v3 with
-    | `Exp x -> CondClassic (map_expression env x)
-    | `Comma_exp x -> CondClassic (map_comma_expression env x)
-    | `Cond_decl x -> map_condition_declaration env x
-  in
+  let v3 = map_condition_subject env v3 in
   let v4 = token env v4 (* ")" *) in
   (v1, (v2, v3), v4)
+
+and map_condition_subject (env : env) (x : CST.anon_choice_exp_cfbc33f) :
+    condition_subject =
+  match x with
+  | `Exp x -> CondClassic (map_expression env x)
+  | `Comma_exp x -> CondClassic (map_comma_expression env x)
+  | `Cond_decl x -> map_condition_declaration env x
 
 and map_condition_declaration (env : env)
     ((v1, v2, v3) : CST.condition_declaration) : condition_subject =
@@ -2513,7 +2538,7 @@ and map_constructor_or_destructor_declaration (env : env)
   let { dn; dt } = map_function_declarator env v2 in
   let v3 = token env v3 (* ";" *) in
   let n = name_of_dname_for_function dn in
-  let t = dt (tvoid (ii_of_name n)) in
+  let t = dt (implicit_void env (ii_of_name n)) in
   let ent, def = HPfff.fixFunc ((n, t, []), FBDecl v3) in
   ({ ent with specs = v1 @ ent.specs }, def)
 
@@ -2615,7 +2640,7 @@ and map_constructor_or_destructor_definition (env : env)
     | `Delete_meth_clause x -> map_delete_method_clause env x
   in
   let n = name_of_dname_for_function dn in
-  let t = dt (tvoid (ii_of_name n)) in
+  let t = dt (implicit_void env (ii_of_name n)) in
   let ent, def = HPfff.fixFunc ((n, t, []), v3) in
   ({ ent with specs = v1 @ ent.specs }, def)
 
@@ -2642,6 +2667,19 @@ and map_declaration_modifiers (env : env) (x : CST.declaration_modifiers) =
       | `Ms_decl_modi x -> A (map_ms_declspec_modifier env x))
   | `Virt x -> M (map_virtual_ env x)
   | `Alignas_spec x -> M (map_alignas_specifier env x)
+  | `Cuda_spec x -> Cuda_syntax.specifier env x
+  | `Cuda_launch_bounds (kw, l, first, rest, r) ->
+      let args = Cuda_syntax.dimensions env map_expression (first, rest) in
+      CUDA (CudaLaunchBounds (token env l, args, token env r), token env kw)
+  | `Cuda_clus_dims (kw, l, dims, r) ->
+      let args =
+        Option.fold ~none:[] ~some:(Cuda_syntax.dimensions env map_expression) dims
+      in
+      CUDA (CudaClusterDims (token env l, args, token env r), token env kw)
+  | `Cuda_max_regiss (kw, l, count, r) ->
+      let args = [ Arg (map_expression env count) ] in
+      CUDA (CudaMaxRegisters (token env l, args, token env r), token env kw)
+  | `Cuda_alig_spec x -> TQ (Cuda_syntax.alignment env map_expression x)
 
 and map_constructor_try_statement (env : env)
     ((v1, v2, v3, v4) : CST.constructor_try_statement) =
@@ -2664,12 +2702,12 @@ and map_declaration (env : env) ((v1, v2, v3) : CST.declaration) : vars_decl =
 
 and map_declaration_declarator (env : env)
     ((v1, v2) : CST.declaration_declarator) =
-  let v1 = map_anon_choice_decl_opt_gnu_asm_exp_2c80446 env v1 in
+  let v1 = map_variable_declarator env v1 in
   let v2 =
     List_.map
       (fun (v1, v2) ->
         let _v1 = (* "," *) token env v1 in
-        let v2 = map_anon_choice_decl_opt_gnu_asm_exp_2c80446 env v2 in
+        let v2 = map_variable_declarator env v2 in
         v2)
       v2
   in
@@ -2696,7 +2734,7 @@ and map_declaration_specifiers (env : env)
       specs1 @ specs2
       |> Either_.partition (function
            | TQ x -> Left x
-           | (A _ | M _ | ST _) as x -> Right x)
+           | (A _ | M _ | ST _ | CUDA _) as x -> Right x)
     in
     let tqs2, tc = t in
     ((tqs @ tqs2, tc), other)
@@ -2846,19 +2884,24 @@ and map_expression (env : env) (x : CST.expression) : expr =
       | `Exp_not_bin x -> map_expression_bis env x
       | `Bin_exp x -> map_binary_expression env x)
   | `Semg_ellips v1 ->
+      Cuda_syntax.check_pattern_token env v1;
       let t = token env v1 in
       Ellipsis t
   | `Deep_ellips (v1, v2, v3) ->
+      Cuda_syntax.check_pattern_token env v1;
       let l = token env v1 in
       let e = map_expression env v2 in
       let r = token env v3 in
       DeepEllipsis (l, e, r)
   | `Semg_named_ellips tok ->
+      Cuda_syntax.check_pattern_token env tok;
       let id = (* pattern \$\.\.\.[A-Z_][A-Z_0-9]* *) str env tok in
       N (name_of_id id)
 
-and map_expression_bis (env : env) x : expr =
+and map_expression_bis (env : env) (x : CST.expression_not_binary) : expr =
   match x with
+  | `Stmt_exp (l, body, r) ->
+      StatementExpr (token env l, map_compound_statement env body, token env r)
   | `Choice_cond_exp x -> (
       match x with
       | `Cond_exp x -> map_conditional_expression env x
@@ -3257,11 +3300,7 @@ and map_for_statement_body (env : env)
         let eopt, sc = map_expression_statement_as_expression env x in
         Left (eopt, sc)
   in
-  let v2 =
-    match v2 with
-    | Some x -> Some (map_anon_choice_exp_55b4dba env x)
-    | None -> None
-  in
+  let v2 = Option.map (map_condition_subject env) v2 in
   let _v3 = (* ";" *) token env v3 in
   let v4 =
     match v4 with
@@ -3565,7 +3604,7 @@ and map_if_statement (env : env) ((v1, v2, v3, v4, v5) : CST.if_statement) =
 
 and map_init_declarator (env : env) (x : CST.init_declarator) =
   match x with
-  | `Decl_EQ_choice_init_list (v1, v2, v3) ->
+  | `Decl_rep_attr_spec_EQ_choice_init_list (v1, attrs, v2, v3) ->
       let v1 = map_declarator env v1 in
       let v2 = token env v2 (* "=" *) in
       let v3 =
@@ -3577,11 +3616,11 @@ and map_init_declarator (env : env) (x : CST.init_declarator) =
             let x = map_expression env x in
             InitExpr x
       in
-      (v1, EqInit (v2, v3))
-  | `Decl_choice_arg_list (v1, v2) ->
+      (v1, attrs, EqInit (v2, v3))
+  | `Decl_rep_attr_spec_choice_arg_list (v1, attrs, v2) ->
       let v1 = map_declarator env v1 in
       let v2 = map_anon_choice_arg_list_e4b6f8f env v2 in
-      (v1, ObjInit v2)
+      (v1, attrs, ObjInit v2)
 
 and map_init_statement (env : env) (x : CST.init_statement) =
   match x with
@@ -3616,9 +3655,10 @@ and map_initializer_list (env : env) ((v1, v2, v3, v4) : CST.initializer_list) :
   let v4 = token env v4 (* "}" *) in
   (v1, v2, v4)
 
-and map_lambda_expression (env : env) ((v1, v2, v3, v4) : CST.lambda_expression)
-    =
+and map_lambda_expression (env : env)
+    ((v1, spaces, v2, v3, v4) : CST.lambda_expression) =
   let l, xs, r = map_lambda_capture_specifier env v1 in
+  let f_specs = List_.map (Cuda_syntax.execution_space env) spaces in
   let _v2, ft_requires =
     match v2 with
     | Some (v1, v2) ->
@@ -3655,7 +3695,7 @@ and map_lambda_expression (env : env) ((v1, v2, v3, v4) : CST.lambda_expression)
           ft_requires;
         }
   in
-  let fdef = { f_type; f_body = FBDef (Normal v4); f_specs = [] } in
+  let fdef = { f_type; f_body = FBDef (Normal v4); f_specs } in
   Lambda ((l, xs, r), fdef)
 
 and map_initializer_pair (env : env) (x : CST.initializer_pair) =
@@ -3758,7 +3798,7 @@ and map_namespace_definition (env : env)
   let v2 = token env v2 (* "namespace" *) in
   let v3 =
     match v3 with
-    | Some x -> Some (map_anon_choice_name_id_7bae85c env x)
+    | Some x -> Some (map_anon_choice_type_id_7bae85c env x)
     | None -> None
   in
   let v4 = map_declaration_list env v4 in
@@ -3853,7 +3893,7 @@ and map_operator_cast_declaration (env : env)
         Some (EqInit (v1, InitExpr v2))
     | None -> None
   in
-  let t = tvoid (ii_of_name name) in
+  let t = implicit_void env (ii_of_name name) in
   let one = V ({ name; specs = v1 }, { v_init = v3; v_type = t }) in
   let v4 = token env v4 (* ";" *) in
   ([ one ], v4)
@@ -3864,7 +3904,7 @@ and map_operator_cast_definition (env : env)
   let n = map_anon_choice_op_cast_b108b62 env v2 in
   let v3 = map_anon_choice_comp_stmt_e6a11e2 env v3 in
 
-  let t = tvoid (ii_of_name n) in
+  let t = implicit_void env (ii_of_name n) in
   let ent, def = HPfff.fixFunc ((n, t, []), v3) in
   ({ ent with specs = v1 @ ent.specs }, def)
 
@@ -4814,6 +4854,9 @@ and map_type_descriptor (env : env) ((v1, v2, v3, v4) : CST.type_descriptor) :
 
 and map_type_specifier (env : env) (x : CST.type_specifier) : type_ =
   match x with
+  | `Atomic_type_spec (kw, _, inner, _) ->
+      let qualifiers, ty = map_type_descriptor env inner in
+      ((Atomic, token env kw) :: qualifiers, ty)
   | `Struct_spec (v1, v2) ->
       let v1 = token env v1 (* "struct" *) in
       let v2 = map_class_declaration env v2 in
@@ -4981,29 +5024,39 @@ and map_variadic_parameter_declaration (env : env)
 (* Entry point *)
 (*****************************************************************************)
 
-let parse file =
+let parse ~(dialect : Cuda_syntax.dialect) (file : Fpath.t) =
+  let result, extra = Cuda_syntax.file dialect !!file in
   H.wrap_parser
-    (fun () -> Tree_sitter_cpp.Parse.file !!file)
+    (fun () -> result)
     (fun cst _extras ->
-      let env = { H.file; conv = H.line_col_to_pos file; extra = () } in
+      let env = { H.file; conv = H.line_col_to_pos file; extra } in
       match map_program_or_expr env cst with
       | Left prog -> prog
       | Right _ -> failwith "not a program")
 
-let parse_expression_or_source_file str =
-  let res = Tree_sitter_cpp.Parse.string str in
+let parse_expression_or_source_file (dialect : Cuda_syntax.dialect) (str : string) =
+  let res = Cuda_syntax.string dialect str in
   match res.errors with
   | [] -> res
   | _ ->
       let expr_str = "__SEMGREP_EXPRESSION " ^ str in
-      Tree_sitter_cpp.Parse.string expr_str
+      Cuda_syntax.string dialect expr_str
 
-let parse_pattern str =
+let parse_pattern ~(dialect : Cuda_syntax.dialect) (str : string) =
   H.wrap_parser
-    (fun () -> parse_expression_or_source_file str)
+    (fun () ->
+      let res = parse_expression_or_source_file dialect str in
+      match (dialect, res.errors) with
+      | Cuda_syntax.Cuda, err :: _ ->
+          Log.err (fun m ->
+              m "%s" (Tree_sitter_run.Tree_sitter_error.to_string ~style:Auto err));
+          raise Parsing.Parse_error
+      | _ -> res)
     (fun cst _extras ->
       let file = Fpath.v "<pattern>" in
-      let env = { H.file; conv = H.line_col_to_pos_pattern str; extra = () } in
+      let env =
+        { H.file; conv = H.line_col_to_pos_pattern str; extra = Cuda_syntax.Pattern dialect }
+      in
       let x = map_program_or_expr env cst in
       match x with
       | Left [ s ] -> Toplevel s

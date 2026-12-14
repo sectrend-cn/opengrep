@@ -33,8 +33,8 @@ module TLS = Thread_local_storage
  * `-rules` and `-targets`.
  * While the `rules` file is just the collection of rules, the `targets` file
  * describes the mapping of targets to rules.
- * `semgrep-core` follows the target-to-rulemappings without validation
- * or filtering.
+ * Core checks the supplied analyzer against extensions that require an
+ * explicit language.
  *
  * ## Performance
  *
@@ -278,12 +278,26 @@ let filter_files_with_too_many_matches_and_transform_as_timeout
  * big try. This is why it's better to filter those problematic targets
  * early on.
  *)
-let filter_existing_targets (targets : Target.t list) :
+let filter_targets (targets : Target.t list) :
     Target.t list * Out.skipped_target list =
   targets
   |> Either_.partition (fun (target : Target.t) ->
          let internal_path = Target.internal_path target in
-         if Sys.file_exists !!internal_path then Left target
+         if Sys.file_exists !!internal_path then
+           match target with
+           | Regular { path = { origin = File path; _ }; analyzer; _ }
+             when not (Filter_target.accepts_explicit_analyzer analyzer path) ->
+               Right
+                 {
+                   Semgrep_output_v1_t.path;
+                   reason = Wrong_language;
+                   details =
+                     Some
+                       (spf "File extension does not match the %s analyzer"
+                          (Xlang.to_string analyzer));
+                   rule_id = None;
+                 }
+           | _ -> Left target
          else
            match Target.origin target with
            | File path ->
@@ -313,12 +327,12 @@ let filter_existing_targets (targets : Target.t list) :
 let targets_of_config (config : Core_scan_config.t) :
     Target.t list * Out.skipped_target list =
   match config.target_source with
-  | Targets x -> x |> filter_existing_targets
+  | Targets x -> x |> filter_targets
   | Target_file target_file ->
       UFile.read_file target_file
       |> Out.targets_of_string
       |> List_.map Target.target_of_target
-      |> filter_existing_targets
+      |> filter_targets
 
 (*****************************************************************************)
 (* Parsing *)

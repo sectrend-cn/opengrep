@@ -1,0 +1,16 @@
+rules:
+  - id: cuda-dynamic-shared
+    languages: [cuda]
+    severity: INFO
+    message: Array $BUFFER uses dynamic shared memory.
+    pattern: extern __shared__ $TYPE $BUFFER[];
+  - id: cuda-constant-table
+    languages: [cuda]
+    severity: INFO
+    message: Table $TABLE stores $N entries in constant memory.
+    pattern: __constant__ $TYPE $TABLE[$N];
+  - id: cuda-managed-counter
+    languages: [cuda]
+    severity: INFO
+    message: Counter $COUNT uses managed memory.
+    pattern: __managed__ int $COUNT;

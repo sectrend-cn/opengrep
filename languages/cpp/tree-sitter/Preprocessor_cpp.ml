@@ -14,7 +14,7 @@
  *)
 
 module H = Parse_tree_sitter_helpers
-module CST = Tree_sitter_cpp.CST
+module CST = Tree_sitter_cuda.CST
 
 (*****************************************************************************)
 (* Prelude *)

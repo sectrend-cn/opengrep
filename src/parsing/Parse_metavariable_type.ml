@@ -30,7 +30,7 @@ let wrap_type_expr lang str =
   | Lang.Move_on_sui -> Some (spf "(x : %s)" str)
   | Lang.Move_on_aptos -> Some (spf "(x : %s)" str)
   | Lang.Julia -> Some (spf "x :: %s" str)
-  | Lang.Cpp -> Some (spf "(%s) x" str)
+  | Lang.Cpp | Lang.Cuda -> Some (spf "(%s) x" str)
   | Lang.C -> Some (spf "(%s) x" str)
   | _ -> None
 
@@ -61,6 +61,6 @@ let unwrap_type_expr lang expr =
   | Lang.Move_on_sui, G.E { e = G.Cast (t, _, _); _ } -> Some t
   | Lang.Move_on_aptos, G.E { e = G.Cast (t, _, _); _ } -> Some t
   | Lang.Julia, G.E { e = G.Cast (t, _, _); _ } -> Some t
-  | Lang.Cpp, G.E { e = G.Cast (t, _, _); _ } -> Some t
+  | (Lang.Cpp | Lang.Cuda), G.E { e = G.Cast (t, _, _); _ } -> Some t
   | Lang.C, G.E { e = G.Cast (t, _, _); _ } -> Some t
   | _ -> None

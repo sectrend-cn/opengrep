@@ -1,5 +1,11 @@
 val str_of_ident : AST_generic.ident -> string
 
+val cuda_config_exprs :
+  AST_generic.cuda_launch_configuration -> AST_generic.expr list
+
+val cuda_config_arguments :
+  AST_generic.cuda_launch_configuration AST_generic.bracket -> AST_generic.arguments
+
 (* The code point of a text that is exactly one character in UTF-8, as the
  * contents of a character literal written without an escape. *)
 val code_point_of_text : string -> int option

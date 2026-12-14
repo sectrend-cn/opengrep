@@ -45,6 +45,7 @@ type mode = Pattern | Target
 type cpp_parsing_option = [ `AsFunDef | `AsVarDefWithCtor ]
 
 type env = {
+  dialect : Dialect.t;
   mutable defs_toadd : G.definition list;
   mutable in_scope : scope;
   mutable declaration_context : declaration_context;
@@ -52,8 +53,9 @@ type env = {
   mutable parsing_pref : cpp_parsing_option option;
 }
 
-let empty_env () =
+let empty_env (dialect : Dialect.t) =
   {
+    dialect;
     defs_toadd = [];
     in_scope = TopLevel;
     declaration_context = At_file_scope;
@@ -287,10 +289,17 @@ and map_a_ident_name env v = map_name env v
 
 and map_type_ env (v1, v2) : G.type_ =
   let v1 = map_type_qualifiers env v1 and v2 = map_typeC env v2 in
-  { v2 with t_attrs = v1 }
+  let t_attrs =
+    match env.dialect with
+    | Cuda -> v1 @ v2.t_attrs
+    | Cpp -> v1
+  in
+  { v2 with t_attrs }
 
 and map_typeC env x : G.type_ =
   match x with
+  | TPrimitive (TImplicitVoid, tok) ->
+      G.TyN (H.name_of_id ~hidden:true ("void", tok)) |> G.t
   | TPrimitive v1 ->
       let v1 = map_wrap env (map_primitive_type env) v1 in
       G.ty_builtin v1
@@ -360,6 +369,7 @@ and map_typeC env x : G.type_ =
   | ClassDef ((_, vdef) as v1) ->
       let nopt, cdef = map_class_definition env v1 in
       let _kind, tk = vdef.c_kind in
+      let attrs = map_type_qualifiers env vdef.c_qualifiers in
       let ent, othertype =
         match nopt with
         | None ->
@@ -367,14 +377,14 @@ and map_typeC env x : G.type_ =
               (* todo? gensym *)
               {
                 G.name = OtherEntity (("AnonClass", tk), []);
-                attrs = [];
+                attrs;
                 tparams = None;
               }
             in
             let t = G.OtherType ((Tok.content_of_tok tk, tk), []) |> G.t in
             (ent, t)
         | Some n ->
-            let ent = { G.name = G.EN n; attrs = []; tparams = None } in
+            let ent = { G.name = G.EN n; attrs; tparams = None } in
             let t =
               G.OtherType ((Tok.content_of_tok tk, tk), [ G.T (G.TyN n |> G.t) ])
               |> G.t
@@ -402,7 +412,7 @@ and map_typeC env x : G.type_ =
       G.OtherType (v1, v2 |> List_.map (fun t -> G.T t)) |> G.t
 
 and map_primitive_type _env = function
-  | TVoid -> "void"
+  | TVoid | TImplicitVoid -> "void"
   | TBool -> "bool"
   | TChar -> "char"
   | TInt -> "int"
@@ -423,12 +433,12 @@ and map_sized_type env (kind, t) : G.type_ =
 and map_type_qualifiers env v : G.attribute list =
   map_of_list (map_qualifier_wrap env) v
 
-and map_qualifier_wrap _env (qu, t) : G.attribute =
+and map_qualifier_wrap env (qu, t) : G.attribute =
   (* old: (map_wrap env (map_type_qualifier env)) *)
   match qu with
   | Const -> G.attr G.Const t
   | Volatile -> G.attr G.Volatile t
-  | Restrict -> G.unhandled_keywordattr ("Restrict", t)
+  | Restrict -> map_restrict env t
   | Atomic -> G.unhandled_keywordattr ("Atomic", t)
   | Mutable -> G.attr G.Mutable t
   | Constexpr -> G.unhandled_keywordattr ("ConstExpr", t)
@@ -436,6 +446,16 @@ and map_qualifier_wrap _env (qu, t) : G.attribute =
   | Consteval -> G.unhandled_keywordattr ("ConstEval", t)
   | NoReturn -> G.unhandled_keywordattr ("noreturn", t)
   | Extension -> G.unhandled_keywordattr ("extension", t)
+  | CudaAlign args ->
+      let args = map_paren env (map_of_list (map_argument env)) args in
+      G.NamedAttr (t, H.name_of_id ("__align__", t), args)
+
+(* The C++ AST uses the canonical attribute Restrict. Its name is not a
+   source literal and cannot serve as a prefilter for CUDA or mixed rules. *)
+and map_restrict (env : env) (tok : tok) : G.attribute =
+  let hidden = match env.dialect with Cuda -> true | Cpp -> false in
+  G.NamedAttr
+    (tok, H.name_of_id ~hidden ("Restrict", tok), Tok.unsafe_fake_bracket [])
 
 and map_expr env x : G.expr =
   match x with
@@ -454,6 +474,11 @@ and map_expr env x : G.expr =
       let v1 = map_expr env v1
       and v2 = map_paren env (map_of_list (map_argument env)) v2 in
       G.Call (v1, v2) |> G.e
+  | CudaLaunch (callee, config, args) ->
+      let callee = map_expr env callee
+      and config = map_cuda_launch_configuration env config
+      and args = map_paren env (map_of_list (map_argument env)) args in
+      G.CudaLaunch (callee, config, args) |> G.e
   | CondExpr (v1, v2, v3, v4, v5) ->
       let v1 = map_expr env v1
       and _v2 = map_tok env v2
@@ -667,8 +692,11 @@ and map_expr env x : G.expr =
       let expr = map_expr env v2 in
       G.OtherExpr (("co_await", v1), [ G.E expr ]) |> G.e
   | ParenExpr v1 ->
-      let _l, v1, _r = map_paren env (map_expr env) v1 in
-      v1
+      let l, expr, r = map_paren env (map_expr env) v1 in
+      (match env.dialect with
+      | Cuda -> H.set_e_range l r expr
+      | Cpp -> ());
+      expr
   | Ellipsis v1 ->
       let v1 = map_tok env v1 in
       G.Ellipsis v1 |> G.e
@@ -683,6 +711,21 @@ and map_expr env x : G.expr =
       let v1 = map_todo_category env v1
       and v2 = map_of_list (map_expr env) v2 in
       G.OtherExpr (v1, v2 |> List_.map (fun e -> G.E e)) |> G.e
+
+and map_cuda_launch_configuration (env : env)
+    ((left, config, right) : cuda_launch_configuration bracket) :
+    G.cuda_launch_configuration G.bracket =
+  let config =
+    match config with
+    | CudaConfigPattern e -> G.CudaConfigPattern (map_expr env e)
+    | CudaConfig { grid; block; shared_memory; stream } ->
+        let init = map_initialiser env in
+        G.CudaConfig
+          { grid = init grid; block = init block;
+            shared_memory = Option.map init shared_memory;
+            stream = Option.map init stream }
+  in
+  (left, config, right)
 
 and map_special_wrap _env (spec, tk) =
   (match spec with
@@ -1234,7 +1277,13 @@ and map_for_header env = function
   | ForEllipsis v1 -> G.ForEllipsis v1
   | ForClassic (v1, v2, v3) ->
       let v1 = map_a_expr_or_vars env v1
-      and v2 = map_of_option (map_expr env) v2
+      and v2 =
+        Option.map
+          (function
+            | CondClassic e -> map_expr env e
+            | CondOneDecl decl ->
+                G.DefStmt (map_declared_var env decl) |> G.s |> G.stmt_to_expr)
+          v2
       and v3 = map_of_option (map_expr env) v3 in
       G.ForClassic (v1, v2, v3)
   | ForRange (v1, (ty, ent), v3, v4) ->
@@ -1473,6 +1522,13 @@ and map_colon_option env = function
 
 and map_onedecl env x : G.definition list =
   match x with
+  | EmptyDecl (qualifiers, ClassName ((_, tk), name))
+    when env.dialect =*= Dialect.Cuda ->
+      let attrs = map_type_qualifiers env qualifiers in
+      let name = G.EN (map_a_class_name env name) in
+      let ent = { G.name; attrs; tparams = None } in
+      let tbody = G.OtherTypeKind ((Tok.content_of_tok tk, tk), []) in
+      [ (ent, G.TypeDef { G.tbody }) ]
   | EmptyDecl t ->
       (* should populate env defs *)
       let _tTODO = map_type_ env t in
@@ -1719,11 +1775,10 @@ and map_method_definition env (v1, v2) : G.definition =
 
 
 and map_function_definition env
-    { f_type = v_f_type; f_body = v_f_body; f_specs = v_f_specs } :
+    { f_type = v_f_type; f_body = v_f_body; _ } :
     G.function_definition =
   let kind = function_kind env in
   let env = { env with declaration_context = In_function_body } in
-  let _v_f_specsTODO = map_of_list (map_specifier env) v_f_specs in
   let fbody, _attrsTODO = map_function_body env v_f_body in
   let fparams, fret = map_functionType env v_f_type in
   { G.fkind = (kind, G.fake ""); fparams; frettype = Some fret; fbody; fattrs = [] }
@@ -1846,10 +1901,12 @@ and map_function_definition_body env x =
       in
       (l, (G.OtherStmt (OS_Todo, l2) |> G.s) :: body, r)
 
-and map_lambda_definition env (v1, v2) : G.function_definition =
-  let _v1TODO = map_bracket env (map_of_list (map_lambda_capture env)) v1
-  and v2 = map_function_definition env v2 in
-  v2
+and map_lambda_definition (env : env) ((captures, definition) : lambda_definition) :
+    G.function_definition =
+  let _captures = map_bracket env (map_of_list (map_lambda_capture env)) captures in
+  let lambda = map_function_definition env definition in
+  let fattrs = map_of_list (map_specifier env) definition.f_specs in
+  { lambda with fattrs }
 
 and map_lambda_capture env = function
   | CaptureEq v1 ->
@@ -1898,7 +1955,7 @@ and map_class_definition env (v1, v2) : G.name option * G.class_definition =
   (v1, Option.fold ~none:v2 ~some:(fun n -> mark_constructors n v2) v1)
 
 and map_class_definition_bis env
-    { c_kind = v_c_kind; c_inherit = v_c_inherit; c_members = v_c_members } :
+    { c_kind = v_c_kind; c_inherit = v_c_inherit; c_members = v_c_members; _ } :
     G.class_definition =
   let l, v_c_members, r =
     map_brace env
@@ -2000,6 +2057,16 @@ and map_specifier env x : G.attribute =
   | ST v1 ->
       let v1 = map_storage env v1 in
       v1
+  | CUDA (spec, tok) ->
+      let args =
+        match spec with
+        | CudaGlobal | CudaDevice | CudaHost | CudaShared | CudaConstant
+        | CudaManaged | CudaLocal | CudaGridConstant | CudaForceInline
+        | CudaNoInline | CudaInlineHint -> Tok.unsafe_fake_bracket []
+        | CudaLaunchBounds args | CudaClusterDims args | CudaMaxRegisters args ->
+            map_paren env (map_of_list (map_argument env)) args
+      in
+      G.NamedAttr (tok, H.name_of_id (Tok.content_of_tok tok, tok), args)
 
 and map_attribute env x : G.attribute =
   match x with
@@ -2066,7 +2133,9 @@ and map_pointer_modifier env x : G.attribute =
       G.NamedAttr (v1, name, v2)
   | PtrRestrict v1 ->
       let v1 = map_tok env v1 in
-      G.unhandled_keywordattr ("PtrRestrict", v1)
+      (match env.dialect with
+      | Cuda -> map_restrict env v1
+      | Cpp -> G.unhandled_keywordattr ("PtrRestrict", v1))
   | Uptr v1 ->
       let v1 = map_tok env v1 in
       G.unhandled_keywordattr ("Uptr", v1)
@@ -2357,12 +2426,15 @@ let map_any env x : G.any =
 (*****************************************************************************)
 (* Entry point *)
 (*****************************************************************************)
-let any ?parsing_opt x =
-  let env = empty_env () in
+let any ~(dialect : Dialect.t) ?(parsing_opt : cpp_parsing_option option)
+    (x : Ast_cpp.any) =
+  let env = empty_env dialect in
   let env = { env with parsing_pref = parsing_opt; in_mode = Pattern } in
-  map_any env x
+  match (dialect, map_any env x) with
+  | Cuda, G.Ss [] -> raise Parsing.Parse_error
+  | _, pat -> pat
 
-let program cst =
-  let env = empty_env () in
+let program ~(dialect : Dialect.t) (cst : Ast_cpp.program) =
+  let env = empty_env dialect in
   (* less: could assert env.defs_to_add is empty *)
   map_program env cst

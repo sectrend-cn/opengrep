@@ -151,6 +151,13 @@ type id_info = {
 (* Expression *)
 (*****************************************************************************)
 
+type cuda_dimensions = {
+  grid: expr;
+  block: expr;
+  ?shared_memory: expr option;
+  ?stream: expr option;
+}
+
 type expr = [
   (* basic (atomic) values *)
   | L of literal
@@ -174,6 +181,7 @@ type expr = [
 
   (* operators and function application *)
   | Call of (expr * arguments)
+  | CudaLaunch of (expr * cuda_dimensions bracket * arguments)
 
   (* 'type_' below is usually a TyN or TyArray (or TyExpr).
    * Note that certain languages do not have a 'new' keyword
@@ -580,6 +588,7 @@ type pattern = [
 (*****************************************************************************)
 
 type type_ = [
+  | TyAttributed of (attribute list * type_)
   | TyN of name
   (* covers tuples, list, etc. *)
   | TyApply of (type_ * type_arguments)
@@ -775,6 +784,7 @@ type function_definition = {
   fparams: parameters;
   frettype: type_ nullable; (* return type *)
   fbody: function_body;
+  ~fattrs: attribute list;
 }
 
 type function_kind = [
@@ -999,6 +1009,7 @@ type program = item list
 
 (* EXPERIMENTAL *)
 type any = [
+  | Name of name
   | E of expr
   | S of stmt
   | T of type_

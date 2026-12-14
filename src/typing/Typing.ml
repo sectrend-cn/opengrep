@@ -146,7 +146,7 @@ and type_of_lit lang = function
   | G.Int _ -> Type.Builtin Type.Int
   | G.Float _ -> Type.Builtin Type.Float
   | G.Bool _ -> Type.Builtin Type.Bool
-  | G.String (_, (_, t), _) when lang =*= Lang.Cpp ->
+  | G.String (_, (_, t), _) when lang =*= Lang.Cpp || lang =*= Lang.Cuda ->
       type_of_ast_generic_type lang
         (G.TyPointer
            ( t,

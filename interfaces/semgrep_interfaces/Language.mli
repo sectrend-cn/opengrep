@@ -11,6 +11,7 @@ type t =
 | Cpp
 | Crystal
 | Csharp
+| Cuda
 | Dart
 | Dockerfile
 | Elixir

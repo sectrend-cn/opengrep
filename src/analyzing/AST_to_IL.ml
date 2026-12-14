@@ -2958,6 +2958,15 @@ and expr_aux env ?(void = false) g_expr : stmts * exp =
       let aux_ss, _, tmp = aux_var ~str env tok other_expr in
       let partial = mk_e (Fetch tmp) (related_tok tok) in
       (ss @ aux_ss, fixme_exp ToDo (G.E g_expr) (related_tok tok) ~partial)
+  | G.CudaLaunch (callee, (tok, config, _), args) ->
+      (* Constant propagation visits the configuration before the arguments.
+         Only the latter are actual kernel parameters. *)
+      let setup =
+        H.cuda_config_exprs config
+        |> List.concat_map (fun e -> fst (expr env ~void:true e))
+      in
+      let call, result = call_generic env ~void:true tok eorig callee args in
+      (setup @ call, result)
   | G.RawExpr _ -> todo (G.E g_expr)
 
 and expr env ?void e_gen : stmts * exp =

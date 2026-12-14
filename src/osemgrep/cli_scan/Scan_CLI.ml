@@ -275,7 +275,9 @@ let o_scan_unknown_extensions : bool Term.t =
          {|If true, target files specified directly on the command line
 will bypass normal language detection. They will be analyzed according to
 the value of --lang if applicable, or otherwise with the analyzers/languages
-specified in the Opengrep rule(s) regardless of file extension or file type.
+specified in the Opengrep rule(s). CUDA files (.cu and .cuh) still use only
+the CUDA parser. Text rules apply to them as usual. The CUDA parser accepts
+these extensions and explicit input without an extension.
 This setting doesn't apply to target files discovered by scanning folders.
 Defaults to %b.
 |}

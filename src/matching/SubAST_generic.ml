@@ -157,6 +157,8 @@ let subexprs_of_expr with_symbolic_propagation e =
               | CompFor (_, _pat, _, e) -> e
               | CompIf (_, e) -> e))
   | New (_, _t, _ii, args) -> subexprs_of_args args
+  | CudaLaunch (callee, (_, config, _), args) ->
+      callee :: (H.cuda_config_exprs config @ subexprs_of_args args)
   | Call (e, args) ->
       (* not sure we want to return 'e' here *)
       e :: subexprs_of_args args
@@ -224,6 +226,8 @@ let subexprs_of_expr_implicit (with_symbolic_propagation : bool) (e : expr) :
    *  'RUN a' to match 'RUN a && b'?)
    * | Call ({ e = IdSpecial (Op And, _); _}, (_, Arg e1::_, _)) -> [e1]
    *)
+  | CudaLaunch (callee, (_, config, _), args) ->
+      callee :: (H.cuda_config_exprs config @ subexprs_of_args args)
   | Call (e, args) ->
       (* TODO: ugly we add 'e' also here for cases like
        * bar().then(stuff) which is parsed as (bar().then)(stuff)

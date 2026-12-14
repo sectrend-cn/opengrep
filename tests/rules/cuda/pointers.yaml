@@ -1,0 +1,17 @@
+rules:
+  - id: cuda-device-pointer
+    languages: [cuda]
+    severity: INFO
+    message: Device variable $P holds an integer pointer.
+    pattern: __device__ int *$P;
+  - id: cuda-device-pointer-result
+    languages: [cuda]
+    severity: INFO
+    message: Device function $F returns an integer pointer.
+    pattern: |
+      __device__ int *$F(...) { ... }
+  - id: cuda-device-function-pointer
+    languages: [cuda]
+    severity: INFO
+    message: Device variable $P holds a function pointer.
+    pattern: __device__ int (*$P)(int);

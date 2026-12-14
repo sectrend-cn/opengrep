@@ -1,0 +1,7 @@
+rules:
+  - id: cuda-restrict
+    languages: [cuda]
+    severity: INFO
+    message: Kernel $K marks its output pointer $DST as restricted.
+    pattern: |
+      __global__ void $K(float *__restrict__ $DST) { ... }

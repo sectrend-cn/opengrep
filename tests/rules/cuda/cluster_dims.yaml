@@ -1,0 +1,13 @@
+rules:
+  - id: cuda-runtime-cluster
+    languages: [cuda]
+    severity: INFO
+    message: Kernel $K leaves all cluster dimensions to the launch.
+    pattern: |
+      __global__ void __cluster_dims__() $K(...) { ... }
+  - id: cuda-cluster-x-two
+    languages: [cuda]
+    severity: INFO
+    message: Kernel $K selects two blocks along the cluster x axis.
+    pattern: |
+      __global__ void __cluster_dims__(2, ...) $K(...) { ... }

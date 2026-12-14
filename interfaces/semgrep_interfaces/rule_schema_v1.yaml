@@ -840,6 +840,7 @@ $defs:
             - crystal
             - csharp
             - c#
+            - cuda
             - dart
             - dockerfile
             - docker

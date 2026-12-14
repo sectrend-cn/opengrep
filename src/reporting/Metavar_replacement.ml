@@ -66,9 +66,12 @@ let propagated_value_string_of_mval mval =
 let of_bindings bindings =
   bindings
   |> List_.filter_map (fun (mvar, mval) ->
-         match MV.range_of_mvalue mval with
-         | None -> None
-         | Some (file, mval_range) ->
+         match (mval, MV.range_of_mvalue mval) with
+         (* An empty argument capture is bound, but has no source tokens. *)
+         | MV.Args [], None ->
+             Some (mvar, { mval_content = lazy ""; propagated_content = None })
+         | _, None -> None
+         | _, Some (file, mval_range) ->
              let mval_content = lazy (Range.content_at_range file mval_range) in
              let propagated_content = propagated_value_string_of_mval mval in
              Some (mvar, { mval_content; propagated_content }))

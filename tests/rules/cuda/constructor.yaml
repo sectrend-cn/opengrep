@@ -1,0 +1,7 @@
+rules:
+  - id: cuda-device-constructor
+    languages: [cuda]
+    message: $T has a device constructor.
+    severity: INFO
+    pattern: |
+      struct $T { __device__ $T() { ... } };

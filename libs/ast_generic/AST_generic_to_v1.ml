@@ -102,6 +102,12 @@ let map_module_name = function
       let v1 = map_dotted_ident v1 in
       `DottedName v1
 
+(* The recursive converter serves two versions of the export contract.
+   Keep the legacy shape for languages whose clients already depend on it. *)
+module Convert (Policy : sig
+  val include_attributes : bool
+end) = struct
+
 let rec map_resolved_name (v1, v2) =
   let v1 = map_resolved_name_kind v1 in
   let v2 = AST_generic.SId.to_int v2 in
@@ -286,6 +292,16 @@ and map_expr x : B.expr =
   | Call (v1, v2) ->
       let v1 = map_expr v1 and v2 = map_arguments v2 in
       `Call (v1, v2)
+  | CudaLaunch (callee, ((left, _, _) as config), args) ->
+      let dimensions (x : cuda_launch_configuration) : B.cuda_dimensions =
+        match x with
+        | CudaConfig { grid; block; shared_memory; stream } ->
+            { grid = map_expr grid; block = map_expr block;
+              shared_memory = Option.map map_expr shared_memory;
+              stream = Option.map map_expr stream }
+        | CudaConfigPattern _ -> raise (SemgrepConstruct left)
+      in
+      `CudaLaunch (map_expr callee, map_bracket dimensions config, map_arguments args)
   | New (v1, v2, _v3, v4) ->
       let v1 = map_tok v1 in
       let v2 = map_type_ v2 in
@@ -581,9 +597,10 @@ and map_argument = function
 
 and map_type_ { t; t_attrs } =
   let ty = map_type_kind t in
-  (* new: *)
-  let _attrsTODO = map_of_list map_attribute t_attrs in
-  ty
+  match t_attrs with
+  | _ :: _ when Policy.include_attributes ->
+      `TyAttributed (map_of_list map_attribute t_attrs, ty)
+  | _ -> ty
 
 and map_type_kind = function
   | TyEllipsis v1 -> raise (SemgrepConstruct v1)
@@ -1136,13 +1153,16 @@ and map_function_definition
       fparams = v_fparams;
       frettype = v_frettype;
       fbody = v_fbody;
-      fattrs = _;
+      fattrs;
     } =
   let fkind = map_wrap map_function_kind fkind in
   let v_fbody = map_function_body v_fbody in
   let v_frettype = map_of_option map_type_ v_frettype in
   let v_fparams = map_parameters v_fparams in
-  { B.fkind; fparams = v_fparams; frettype = v_frettype; fbody = v_fbody }
+  let fattrs =
+    if Policy.include_attributes then map_of_list map_attribute fattrs else []
+  in
+  { B.fkind; fparams = v_fparams; frettype = v_frettype; fbody = v_fbody; fattrs }
 
 and map_function_body = function
   | FBStmt v1 ->
@@ -1342,9 +1362,9 @@ and map_program v = map_of_list map_item v
 
 and map_any x : B.any =
   match x with
+  | Name n -> `Name (map_name n)
   | XmlAt _
   | Raw _
-  | Name _
   | Xmls _
   | ForOrIfComp _
   | Ta _ ->
@@ -1444,4 +1464,11 @@ and map_any x : B.any =
 (* entry points *)
 (*****************************************************************************)
 
-let program x = map_program x
+end
+
+module Legacy = Convert (struct let include_attributes = false end)
+module With_attributes = Convert (struct let include_attributes = true end)
+
+let program ~(include_attributes : bool) (ast : G.program) =
+  if include_attributes then With_attributes.map_program ast
+  else Legacy.map_program ast
